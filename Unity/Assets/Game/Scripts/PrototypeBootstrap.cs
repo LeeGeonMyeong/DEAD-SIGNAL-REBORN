@@ -38,7 +38,23 @@ namespace DeadSignal
             ("남부 사령부", new Color(0.83f, 0.71f, 0.94f), new[] { -1.2f, 3.8f, 7.1f })
         };
 
+        private static readonly (string Name, Color Tint, float[] GuardPositions, float BackdropOffset)[] CheckpointStages =
+        {
+            ("외곽 진입로", new Color(0.68f, 0.79f, 0.93f), new[] { 1.2f }, 5f),
+            ("검문소 앞 방어선", new Color(0.93f, 0.76f, 0.66f), new[] { -0.6f, 5.1f }, -4f),
+            ("검문소 정문", Color.white, new float[0], 0f)
+        };
+
+        private const int CheckpointRegion = 0;
+        private const float PlayerStartX = -5.8f;
         private static bool returnToRegions;
+        private int checkpointStage;
+        private SpriteRenderer backdrop;
+        private bool IsCheckpoint => selectedRegion == CheckpointRegion;
+        private bool HasNextCheckpointStage => IsCheckpoint && checkpointStage + 1 < CheckpointStages.Length;
+        private string LocationName => IsCheckpoint
+            ? $"{checkpointStage + 1}/{CheckpointStages.Length} · {CheckpointStages[checkpointStage].Name}"
+            : Regions[selectedRegion].Name;
         private ScreenState screenState;
         private int clearedRegions;
         private int selectedRegion;
@@ -73,7 +89,7 @@ namespace DeadSignal
             guardSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/HumanGuard", 64f);
             allySprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/AllyZombie", 64f);
             arenaBackground = LoadSprite("DeadSignal/Prototype/ArenaBackground", 100f);
-            if (arenaBackground != null) CreateImageBackdrop(arenaBackground, Regions[selectedRegion].Tint);
+            if (arenaBackground != null) backdrop = CreateImageBackdrop(arenaBackground);
             else CreateBlock("Ground", Vector2.zero, new Vector2(20f, 12f), new Color(0.08f, 0.11f, 0.14f), -2);
             GameObject ground = new GameObject("Checkpoint floor");
             ground.transform.position = new Vector2(0f, FloorY - 0.5f);
@@ -81,11 +97,45 @@ namespace DeadSignal
             floorCollider.size = new Vector2(20f, 1f);
             stageFloor = floorCollider;
             CreatePlayer();
-            float[] guardPositions = Regions[selectedRegion].GuardPositions;
+            LoadStage();
+        }
+
+        private void LoadStage()
+        {
+            var checkpoint = CheckpointStages[checkpointStage];
+            if (backdrop != null)
+            {
+                backdrop.color = IsCheckpoint ? checkpoint.Tint : Regions[selectedRegion].Tint;
+                float shift = IsCheckpoint ? checkpoint.BackdropOffset : 0f;
+                Vector3 size = backdrop.sprite.bounds.size;
+                float scale = Mathf.Max((20f + 2f * Mathf.Abs(shift)) / size.x, 12f / size.y);
+                backdrop.transform.position = new Vector3(shift, 0f, 0f);
+                backdrop.transform.localScale = Vector3.one * scale;
+            }
+
+            float[] guardPositions = IsCheckpoint ? checkpoint.GuardPositions : Regions[selectedRegion].GuardPositions;
             humansRemaining = guardPositions.Length;
             foreach (float position in guardPositions)
                 CreateGuard(position);
+            if (humansRemaining == 0)
+                hordeCommands.AdvanceOnInfection(true);
             Time.timeScale = 1f;
+        }
+
+        private void AdvanceCheckpoint()
+        {
+            checkpointStage++;
+            gameEnded = false;
+            victory = false;
+
+            Rigidbody2D playerBody = playerHealth.GetComponent<Rigidbody2D>();
+            playerBody.position = GroundPosition(PlayerStartX);
+            playerBody.linearVelocity = Vector2.zero;
+            for (int i = 0; i < allies.Count; i++)
+                allies[i].position = GroundPosition(Mathf.Max(StageBounds.x, PlayerStartX - (i + 1) * 0.85f));
+
+            hordeCommands.ResetStageProgress();
+            LoadStage();
         }
 
         private void OnDisable()
@@ -112,7 +162,7 @@ namespace DeadSignal
 
         private void CreatePlayer()
         {
-            GameObject player = CreateActor("Protagonist", GroundPosition(-5.8f),
+            GameObject player = CreateActor("Protagonist", GroundPosition(PlayerStartX),
                 new Color(0.78f, 0.19f, 0.22f), 2, playerSprite);
             CapsuleCollider2D capsule = player.AddComponent<CapsuleCollider2D>();
             capsule.size = new Vector2(0.62f, ActorFeetOffset * 2f / player.transform.localScale.y);
@@ -190,17 +240,13 @@ namespace DeadSignal
             return Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), pixelsPerUnit, 0, SpriteMeshType.FullRect);
         }
 
-        private static void CreateImageBackdrop(Sprite sprite, Color tint)
+        private static SpriteRenderer CreateImageBackdrop(Sprite sprite)
         {
-            GameObject backdrop = new GameObject("Ground");
-            SpriteRenderer renderer = backdrop.AddComponent<SpriteRenderer>();
+            GameObject background = new GameObject("Stage background");
+            SpriteRenderer renderer = background.AddComponent<SpriteRenderer>();
             renderer.sprite = sprite;
             renderer.sortingOrder = -2;
-            renderer.color = tint;
-
-            Vector3 size = sprite.bounds.size;
-            float scale = Mathf.Max(20f / size.x, 12f / size.y);
-            backdrop.transform.localScale = new Vector3(scale, scale, 1f);
+            return renderer;
         }
 
         private static Sprite MakeCircleSprite(int resolution)
@@ -277,18 +323,20 @@ namespace DeadSignal
 
         public void OnRegionBreached()
         {
-            TryStartBoss();
-        }
+            if (gameEnded || humansRemaining != 0) return;
 
-        private void TryStartBoss()
-        {
-            if (humansRemaining == 0 && hordeCommands != null && hordeCommands.RegionBreached)
-                CreateBoss();
+            if (HasNextCheckpointStage)
+            {
+                EndRun(true, $"{CheckpointStages[checkpointStage].Name} 클리어!");
+                return;
+            }
+
+            CreateBoss();
         }
 
         public void OnBossDefeated()
         {
-            if (gameEnded) return;
+            if (gameEnded || HasNextCheckpointStage) return;
 
             string message = $"{Regions[selectedRegion].Name} 클리어!";
             if (selectedRegion == clearedRegions)
@@ -374,9 +422,9 @@ namespace DeadSignal
 
             string objective;
             if (boss != null)
-                objective = boss.IsTelegraphing ? "보스 공격 예고!" : $"보스 체력 {boss.CurrentHealth}/{boss.MaxHealth}";
+                objective = boss.IsTelegraphing ? $"{LocationName} · 보스 공격 예고!" : $"{LocationName} · 보스 체력 {boss.CurrentHealth}/{boss.MaxHealth}";
             else
-                objective = "경비병을 쓰러뜨려 감염시키세요";
+                objective = $"{LocationName} · 경비병 감염";
             GUI.Label(new Rect(12f, barTop + 6f, Screen.width - 105f, rowHeight), objective);
             GUI.Label(new Rect(Screen.width - 83f, barTop + 6f, 80f, rowHeight), "Tab 상세");
 
@@ -384,7 +432,7 @@ namespace DeadSignal
             {
                 float width = Mathf.Min(365f, Screen.width - 24f);
                 GUILayout.BeginArea(new Rect(12f, 12f, width, 126f), GUI.skin.box);
-                GUILayout.Label(Regions[selectedRegion].Name);
+                GUILayout.Label(LocationName);
                 GUILayout.Label("A/D 또는 ←/→ 이동 · Space 점프");
                 GUILayout.Label("J 또는 왼쪽 클릭 · 어깨 돌진 → 휘두르기 → 변이 강타");
                 GUILayout.Label($"영향력 {growth.ArmyInfluence:0} · 성장 {growth.Growth}/{growth.GrowthRequired} · 변이 {growth.MutationLevel}");
@@ -544,10 +592,19 @@ namespace DeadSignal
         {
             float left = Screen.width * 0.5f - 210f;
             float top = Screen.height * 0.5f - 95f;
-            GUI.Box(new Rect(left, top, 420f, 190f), victory ? "지역 돌파 성공" : "군단 전멸");
+            bool nextStage = victory && HasNextCheckpointStage;
+            string result = nextStage ? "스테이지 클리어" : victory ? "지역 돌파 성공" : "군단 전멸";
+            GUI.Box(new Rect(left, top, 420f, 190f), result);
             GUI.Label(new Rect(left + 26f, top + 48f, 370f, 54f), endMessage);
-            if (GUI.Button(new Rect(left + 120f, top + 118f, 180f, 42f), "지역 선택으로"))
+            string action = nextStage ? "다음 스테이지" : "지역 선택으로";
+            if (GUI.Button(new Rect(left + 120f, top + 118f, 180f, 42f), action))
             {
+                if (nextStage)
+                {
+                    AdvanceCheckpoint();
+                    return;
+                }
+
                 returnToRegions = true;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }

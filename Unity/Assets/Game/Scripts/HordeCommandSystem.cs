@@ -33,6 +33,12 @@ namespace DeadSignal
             AdvanceProgress((1f + commandPower * 0.7f) * Time.deltaTime);
         }
 
+        public void ResetStageProgress()
+        {
+            RegionProgress = 0f;
+            RegionBreached = false;
+        }
+
         public void AdvanceOnInfection(bool allHumansConverted)
         {
             if (RegionBreached) return;
