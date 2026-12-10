@@ -17,8 +17,8 @@ A cure brought the infected back to human life after the first outbreak. The reb
 - One playable character and five prototype regions share the combat arena. The first region is open, and clearing each boss unlocks the next region. Progress is saved locally.
 - Horizontal movement, jumping, landing, and a camera that follows the player across the room.
 - Three-hit melee combo with a shoulder rush, arm sweep, and mutation slam. The slam launches the guard and briefly slows the action on impact.
-- Once the guard lands, a bite effect precedes conversion into a visible ally that follows the player.
-- A boss follows the first conversion. Victory and defeat both offer a restart.
+- Once the guard lands, a bite effect adds the guard to the zombie reserve. Reserved zombies enter the boss fight and attack alongside the player.
+- The checkpoint has three stages and ends in a boss fight. Victory and defeat both return to region selection.
 
 ## Art assets
 

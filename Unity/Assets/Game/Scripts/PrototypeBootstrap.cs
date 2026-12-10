@@ -22,7 +22,8 @@ namespace DeadSignal
         private Sprite playerSprite;
         private Sprite guardSprite;
         private Sprite allySprite;
-        private readonly List<Transform> allies = new List<Transform>();
+        private readonly List<(SpriteRenderer Sprite, float NextAttack)> bossAllies =
+            new List<(SpriteRenderer Sprite, float NextAttack)>();
         private Coroutine hitStop;
         private Sprite arenaBackground;
         private Texture2D titleBackground;
@@ -131,8 +132,6 @@ namespace DeadSignal
             Rigidbody2D playerBody = playerHealth.GetComponent<Rigidbody2D>();
             playerBody.position = GroundPosition(PlayerStartX);
             playerBody.linearVelocity = Vector2.zero;
-            for (int i = 0; i < allies.Count; i++)
-                allies[i].position = GroundPosition(Mathf.Max(StageBounds.x, PlayerStartX - (i + 1) * 0.85f));
 
             hordeCommands.ResetStageProgress();
             LoadStage();
@@ -171,7 +170,6 @@ namespace DeadSignal
             playerHealth = player.AddComponent<PlayerHealth>();
             playerHealth.BindGrowth(growth);
             hordeCommands.Bind(growth, this);
-            playerHealth.BindHordeCommands(hordeCommands);
             playerHealth.Died += () => EndRun(false, "주인공이 쓰러졌습니다.");
 
             PrototypePlayer controller = player.AddComponent<PrototypePlayer>();
@@ -206,6 +204,19 @@ namespace DeadSignal
             hurtbox.radius = 0.5f;
             boss = bossObject.AddComponent<BossEnemy>();
             boss.Initialize(playerHealth.transform, playerHealth, growth, this);
+            playerHealth.BindHordeCommands(hordeCommands);
+            DeployBossAllies();
+        }
+
+        private void DeployBossAllies()
+        {
+            for (int i = 0; i < growth.ArmyCount; i++)
+            {
+                float spawnX = PlayerStartX - i * 0.8f;
+                GameObject ally = CreateActor("Horde attacker", GroundPosition(spawnX),
+                    new Color(0.4f, 0.75f, 0.44f), 2, allySprite);
+                bossAllies.Add((ally.GetComponent<SpriteRenderer>(), Time.time + 0.3f * i));
+            }
         }
 
         private GameObject CreateActor(string actorName, Vector2 position, Color color, int sortingOrder, Sprite actorSprite = null)
@@ -291,12 +302,9 @@ namespace DeadSignal
             hitStop = null;
         }
 
-        public void OnHumanDefeated(HumanEnemy enemy)
+        public void OnHumanDefeated()
         {
             if (gameEnded) return;
-            GameObject ally = CreateActor("Infected ally", GroundPosition(enemy.transform.position.x),
-                new Color(0.4f, 0.75f, 0.44f), 1, allySprite);
-            allies.Add(ally.transform);
             humansRemaining = Mathf.Max(0, humansRemaining - 1);
             hordeCommands.AdvanceOnInfection(humansRemaining == 0);
         }
@@ -310,14 +318,34 @@ namespace DeadSignal
             float cameraX = Mathf.Clamp(playerHealth.transform.position.x, -travel, travel);
             arenaCamera.transform.position = new Vector3(cameraX, FloorY + 1.8f, -10f);
 
-            for (int i = 0; i < allies.Count; i++)
+            if (boss != null && Time.timeScale > 0f && pendingMutations == 0)
+                UpdateBossAllies();
+        }
+
+        private void UpdateBossAllies()
+        {
+            const float strikeRange = 1.35f;
+            const float strikeInterval = 2.5f;
+            Vector2 target = boss.transform.position;
+            for (int i = 0; i < bossAllies.Count && !gameEnded; i++)
             {
-                Transform ally = allies[i];
-                float targetX = i == 0 ? playerHealth.transform.position.x : allies[i - 1].position.x;
-                float offset = targetX - ally.position.x;
-                if (Mathf.Abs(offset) <= 0.85f) continue;
-                float destination = targetX - Mathf.Sign(offset) * 0.85f;
-                ally.position = GroundPosition(Mathf.MoveTowards(ally.position.x, destination, 3.7f * Time.deltaTime));
+                var ally = bossAllies[i];
+                float x = ally.Sprite.transform.position.x;
+                float side = i % 2 == 0 ? -1f : 1f;
+                float spacing = 0.7f + (i / 2) * 0.3f;
+                float destination = Mathf.Clamp(target.x + side * spacing, StageBounds.x, StageBounds.y);
+                float nextX = Mathf.MoveTowards(x, destination, 4.2f * Time.deltaTime);
+                Vector2 position = GroundPosition(nextX) + Vector2.up * (i % 2 == 0 ? 0f : 0.12f);
+                ally.Sprite.transform.position = position;
+                ally.Sprite.flipX = target.x < nextX;
+
+                if (Vector2.Distance(position, target) > strikeRange || Time.time < ally.NextAttack)
+                    continue;
+
+                Vector2 direction = ally.Sprite.flipX ? Vector2.left : Vector2.right;
+                PrototypeCombatVfx.Attack(position, Vector2.Lerp(position, target, 0.68f), direction, 0.58f, 1);
+                boss.TakeDamage(1, 0);
+                bossAllies[i] = (ally.Sprite, Time.time + strikeInterval + i * 0.14f);
             }
         }
 
@@ -409,7 +437,7 @@ namespace DeadSignal
             GUI.Label(new Rect(12f + columnWidth, rowTop, columnWidth, rowHeight),
                 $"돌파 {progress:0}% · 인간 {humansRemaining}");
             GUI.Label(new Rect(12f + columnWidth * 2f, rowTop, columnWidth, rowHeight),
-                $"감염 아군 {allies.Count}");
+                bossStarted ? $"참전 좀비 {bossAllies.Count}" : $"대기 중인 좀비 {growth.ArmyCount}");
 
             float barTop = rowTop + rowHeight;
             Rect progressBar = new Rect(12f + columnWidth, barTop, columnWidth - 8f, 5f);

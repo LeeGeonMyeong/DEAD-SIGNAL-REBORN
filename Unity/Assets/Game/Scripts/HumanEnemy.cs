@@ -95,7 +95,7 @@ namespace DeadSignal
             }
             yield return PrototypeCombatVfx.Bite(reactionTarget);
             playerGrowth?.ConvertHuman();
-            owner?.OnHumanDefeated(this);
+            owner?.OnHumanDefeated();
             Destroy(gameObject);
         }
     }
