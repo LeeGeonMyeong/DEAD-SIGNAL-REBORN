@@ -56,6 +56,8 @@ namespace DeadSignal
         private int clearedRegions;
         private int selectedRegion;
         private Texture2D characterPortrait;
+        private Font interfaceFont;
+        private GUISkin interfaceSkin;
         private Collider2D stageFloor;
         private static readonly Vector2 StageBounds = new Vector2(-8.6f, 8.6f);
         private const float FloorY = -2.45f;
@@ -67,6 +69,7 @@ namespace DeadSignal
         {
             Time.timeScale = 0f;
             SetupCamera();
+            interfaceFont = Resources.Load<Font>("DeadSignal/Prototype/Art/DeadSignalKorean");
             screenState = returnToRegions ? ScreenState.Regions : ScreenState.Title;
             returnToRegions = false;
             clearedRegions = Mathf.Clamp(PlayerPrefs.GetInt(ProgressKey, 0), 0, Regions.Length);
@@ -343,6 +346,34 @@ namespace DeadSignal
         }
 
         private void OnGUI()
+        {
+            GUISkin original = GUI.skin;
+            if (interfaceSkin == null && interfaceFont != null)
+            {
+                interfaceSkin = Instantiate(original);
+                interfaceSkin.font = interfaceFont;
+                interfaceSkin.label.font = interfaceFont;
+                interfaceSkin.button.font = interfaceFont;
+                interfaceSkin.box.font = interfaceFont;
+            }
+
+            if (interfaceSkin != null) GUI.skin = interfaceSkin;
+            try
+            {
+                DrawInterface();
+            }
+            finally
+            {
+                GUI.skin = original;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (interfaceSkin != null) Destroy(interfaceSkin);
+        }
+
+        private void DrawInterface()
         {
             switch (screenState)
             {
