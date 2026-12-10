@@ -53,6 +53,7 @@ namespace DeadSignal
         private void Start()
         {
             Time.timeScale = 0f;
+            SetupCamera();
             screenState = returnToRegions ? ScreenState.Regions : ScreenState.Title;
             returnToRegions = false;
             clearedRegions = Mathf.Clamp(PlayerPrefs.GetInt(ProgressKey, 0), 0, Regions.Length);
@@ -66,7 +67,6 @@ namespace DeadSignal
         {
             screenState = ScreenState.Combat;
             hordeCommands = gameObject.AddComponent<HordeCommandSystem>();
-            SetupCamera();
             arenaCamera.rect = new Rect(0f, HudHeightFraction, 1f, 1f - HudHeightFraction);
             placeholderSprite = MakeCircleSprite(24);
             playerSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/Player", 64f);
