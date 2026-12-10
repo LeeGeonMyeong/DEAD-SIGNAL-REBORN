@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 
 namespace DeadSignal
 {
-    /// <summary>One-stage slice: hunt, infect, breach a district, and duel its boss.</summary>
+    /// <summary>Runs the campaign menus and the selected prototype region.</summary>
     public sealed class PrototypeBootstrap : MonoBehaviour
     {
         private PlayerGrowth growth;
@@ -26,7 +26,22 @@ namespace DeadSignal
         private Coroutine hitStop;
         private Sprite arenaBackground;
         private Texture2D titleBackground;
-        private bool titleScreen = true;
+        private enum ScreenState { Title, Story, Regions, Character, Combat }
+
+        private const string ProgressKey = "DeadSignal.Campaign.ClearedRegions";
+        private static readonly (string Name, Color Tint, float[] GuardPositions)[] Regions =
+        {
+            ("폐쇄 검문소", Color.white, new[] { 0.8f }),
+            ("격리 수용소", new Color(0.71f, 0.86f, 0.95f), new[] { 0.8f, 5.2f }),
+            ("폐쇄 의료 구역", new Color(0.76f, 0.94f, 0.79f), new[] { -0.5f, 5.8f }),
+            ("도시 방어선", new Color(0.96f, 0.76f, 0.66f), new[] { 1.8f, 6.4f }),
+            ("남부 사령부", new Color(0.83f, 0.71f, 0.94f), new[] { -1.2f, 3.8f, 7.1f })
+        };
+
+        private static bool returnToRegions;
+        private ScreenState screenState;
+        private int clearedRegions;
+        private int selectedRegion;
         private Texture2D characterPortrait;
         private Collider2D stageFloor;
         private static readonly Vector2 StageBounds = new Vector2(-8.6f, 8.6f);
@@ -38,19 +53,27 @@ namespace DeadSignal
         private void Start()
         {
             Time.timeScale = 0f;
+            screenState = returnToRegions ? ScreenState.Regions : ScreenState.Title;
+            returnToRegions = false;
+            clearedRegions = Mathf.Clamp(PlayerPrefs.GetInt(ProgressKey, 0), 0, Regions.Length);
+            titleBackground = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/cover");
+            characterPortrait = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/MutatedBrawlerPortrait");
+            if (characterPortrait == null)
+                characterPortrait = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/character");
+        }
+
+        private void BeginCombat()
+        {
+            screenState = ScreenState.Combat;
             hordeCommands = gameObject.AddComponent<HordeCommandSystem>();
             SetupCamera();
+            arenaCamera.rect = new Rect(0f, HudHeightFraction, 1f, 1f - HudHeightFraction);
             placeholderSprite = MakeCircleSprite(24);
             playerSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/Player", 64f);
             guardSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/HumanGuard", 64f);
             allySprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/AllyZombie", 64f);
             arenaBackground = LoadSprite("DeadSignal/Prototype/ArenaBackground", 100f);
-            titleBackground = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/cover");
-            characterPortrait = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/MutatedBrawlerPortrait");
-            if (characterPortrait == null)
-                characterPortrait = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/character");
-
-            if (arenaBackground != null) CreateImageBackdrop(arenaBackground);
+            if (arenaBackground != null) CreateImageBackdrop(arenaBackground, Regions[selectedRegion].Tint);
             else CreateBlock("Ground", Vector2.zero, new Vector2(20f, 12f), new Color(0.08f, 0.11f, 0.14f), -2);
             GameObject ground = new GameObject("Checkpoint floor");
             ground.transform.position = new Vector2(0f, FloorY - 0.5f);
@@ -58,7 +81,11 @@ namespace DeadSignal
             floorCollider.size = new Vector2(20f, 1f);
             stageFloor = floorCollider;
             CreatePlayer();
-            CreateGuard();
+            float[] guardPositions = Regions[selectedRegion].GuardPositions;
+            humansRemaining = guardPositions.Length;
+            foreach (float position in guardPositions)
+                CreateGuard(position);
+            Time.timeScale = 1f;
         }
 
         private void OnDisable()
@@ -105,10 +132,9 @@ namespace DeadSignal
             growth.MutationReady += _ => pendingMutations++;
         }
 
-        private void CreateGuard()
+        private void CreateGuard(float x)
         {
-            humansRemaining = 1;
-            GameObject guard = CreateActor("Checkpoint Guard", GroundPosition(0.8f),
+            GameObject guard = CreateActor("Checkpoint Guard", GroundPosition(x),
                 new Color(0.55f, 0.62f, 0.68f), 1, guardSprite);
             CircleCollider2D hurtbox = guard.AddComponent<CircleCollider2D>();
             hurtbox.isTrigger = true;
@@ -164,12 +190,13 @@ namespace DeadSignal
             return Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), pixelsPerUnit, 0, SpriteMeshType.FullRect);
         }
 
-        private static void CreateImageBackdrop(Sprite sprite)
+        private static void CreateImageBackdrop(Sprite sprite, Color tint)
         {
             GameObject backdrop = new GameObject("Ground");
             SpriteRenderer renderer = backdrop.AddComponent<SpriteRenderer>();
             renderer.sprite = sprite;
             renderer.sortingOrder = -2;
+            renderer.color = tint;
 
             Vector3 size = sprite.bounds.size;
             float scale = Mathf.Max(20f / size.x, 12f / size.y);
@@ -230,7 +257,7 @@ namespace DeadSignal
 
         private void LateUpdate()
         {
-            if (titleScreen || gameEnded || playerHealth == null) return;
+            if (screenState != ScreenState.Combat || gameEnded || playerHealth == null) return;
 
             float halfWidth = arenaCamera.orthographicSize * arenaCamera.aspect;
             float travel = Mathf.Max(0f, 10f - halfWidth);
@@ -261,7 +288,20 @@ namespace DeadSignal
 
         public void OnBossDefeated()
         {
-            EndRun(true, "제1격리도시 방어선을 돌파했습니다. 남부 사령부로 향하는 진격로가 열렸습니다!");
+            if (gameEnded) return;
+
+            string message = $"{Regions[selectedRegion].Name} 클리어!";
+            if (selectedRegion == clearedRegions)
+            {
+                clearedRegions++;
+                PlayerPrefs.SetInt(ProgressKey, clearedRegions);
+                PlayerPrefs.Save();
+                message += clearedRegions < Regions.Length
+                    ? $"\n{Regions[clearedRegions].Name} 지역이 열렸습니다."
+                    : "\n모든 지역을 클리어했습니다.";
+            }
+
+            EndRun(true, message);
         }
 
         private void EndRun(bool didWin, string message)
@@ -275,10 +315,20 @@ namespace DeadSignal
 
         private void OnGUI()
         {
-            if (titleScreen)
+            switch (screenState)
             {
-                DrawCharacterSelect();
-                return;
+                case ScreenState.Title:
+                    DrawTitle();
+                    return;
+                case ScreenState.Story:
+                    DrawStory();
+                    return;
+                case ScreenState.Regions:
+                    DrawRegions();
+                    return;
+                case ScreenState.Character:
+                    DrawCharacterSelect();
+                    return;
             }
 
             DrawCombatHud();
@@ -334,7 +384,7 @@ namespace DeadSignal
             {
                 float width = Mathf.Min(365f, Screen.width - 24f);
                 GUILayout.BeginArea(new Rect(12f, 12f, width, 126f), GUI.skin.box);
-                GUILayout.Label("폐쇄 검문소");
+                GUILayout.Label(Regions[selectedRegion].Name);
                 GUILayout.Label("A/D 또는 ←/→ 이동 · Space 점프");
                 GUILayout.Label("J 또는 왼쪽 클릭 · 어깨 돌진 → 휘두르기 → 변이 강타");
                 GUILayout.Label($"영향력 {growth.ArmyInfluence:0} · 성장 {growth.Growth}/{growth.GrowthRequired} · 변이 {growth.MutationLevel}");
@@ -342,6 +392,85 @@ namespace DeadSignal
             }
 
             GUI.color = previousColor;
+        }
+
+        private void DrawTitle()
+        {
+            Matrix4x4 previous = BeginMenu(0.27f);
+            GUI.Label(new Rect(24f, 80f, 592f, 90f), "DEAD SIGNAL: REBORN", MenuLabel(39, true));
+            GUI.Label(new Rect(24f, 164f, 592f, 42f), "적의 끝, 군단의 시작.", MenuLabel(20));
+            if (GUI.Button(new Rect(200f, 432f, 240f, 55f), "게임 시작"))
+                screenState = ScreenState.Story;
+            GUI.matrix = previous;
+        }
+
+        private void DrawStory()
+        {
+            Matrix4x4 previous = BeginMenu(0.79f);
+            GUI.Label(new Rect(40f, 44f, 560f, 52f), "프롤로그", MenuLabel(31, true));
+            string story = "첫 감염 사태 이후, 치료제가 개발되면서 감염자들은 인간으로 돌아왔다. "
+                + "사람들은 무너진 도시를 다시 세우고 높은 방어벽을 둘렀다. 그러나 한때 감염됐던 사람들은 차별과 배척을 받았다.\n\n"
+                + "치료를 받았던 주인공의 몸에 다시 감염이 시작된다. 한쪽 팔이 변이한 그는 복수를 위해 자신을 내몰았던 요새 도시로 돌아간다. "
+                + "그는 자신을 막아선 적을 쓰러뜨리고 감염시켜, 자신의 군단으로 일으켜 세운다.";
+            GUIStyle body = MenuLabel(23);
+            body.alignment = TextAnchor.UpperLeft;
+            body.wordWrap = true;
+            GUI.Label(new Rect(74f, 138f, 492f, 330f), story, body);
+            if (GUI.Button(new Rect(74f, 500f, 116f, 44f), "뒤로"))
+                screenState = ScreenState.Title;
+            if (GUI.Button(new Rect(330f, 500f, 236f, 44f), "지역 선택"))
+                screenState = ScreenState.Regions;
+            GUI.matrix = previous;
+        }
+
+        private void DrawRegions()
+        {
+            Matrix4x4 previous = BeginMenu(0.82f);
+            GUI.Label(new Rect(48f, 34f, 544f, 55f), "지역 선택", MenuLabel(31, true));
+            for (int i = 0; i < Regions.Length; i++)
+            {
+                bool cleared = i < clearedRegions;
+                bool unlocked = i <= clearedRegions;
+                string status = cleared ? "클리어" : unlocked ? "입장 가능" : "잠김";
+                float y = 104f + i * 74f;
+                bool wasEnabled = GUI.enabled;
+                GUI.enabled = wasEnabled && unlocked;
+                if (GUI.Button(new Rect(86f, y, 468f, 58f), $"{i + 1}. {Regions[i].Name}    ·    {status}"))
+                {
+                    selectedRegion = i;
+                    screenState = ScreenState.Character;
+                }
+                GUI.enabled = wasEnabled;
+            }
+
+            if (GUI.Button(new Rect(86f, 494f, 116f, 44f), "뒤로"))
+                screenState = ScreenState.Story;
+            GUI.matrix = previous;
+        }
+
+        private Matrix4x4 BeginMenu(float shade)
+        {
+            Rect screen = new Rect(0f, 0f, Screen.width, Screen.height);
+            if (titleBackground != null) GUI.DrawTexture(screen, titleBackground, ScaleMode.ScaleAndCrop);
+            GUI.color = new Color(0.02f, 0.03f, 0.05f, shade);
+            GUI.DrawTexture(screen, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            Matrix4x4 previous = GUI.matrix;
+            float scale = Mathf.Min(Screen.width / 680f, Screen.height / 600f);
+            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 640f * scale) * 0.5f,
+                (Screen.height - 560f * scale) * 0.5f, 0f), Quaternion.identity, Vector3.one * scale);
+            return previous;
+        }
+
+        private static GUIStyle MenuLabel(int size, bool bold = false)
+        {
+            return new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = size,
+                fontStyle = bold ? FontStyle.Bold : FontStyle.Normal
+            };
         }
 
         private void DrawCharacterSelect()
@@ -382,12 +511,10 @@ namespace DeadSignal
             heading.fontSize = 15;
             GUI.Label(new Rect(37f, 508f, 286f, 30f), "맨손 콤보 · 한쪽 팔 변이", heading);
 
-            if (GUI.Button(new Rect(35f, 567f, 290f, 48f), "선택하고 폐쇄 검문소 입장"))
-            {
-                titleScreen = false;
-                arenaCamera.rect = new Rect(0f, HudHeightFraction, 1f, 1f - HudHeightFraction);
-                Time.timeScale = 1f;
-            }
+            if (GUI.Button(new Rect(35f, 567f, 65f, 48f), "뒤로"))
+                screenState = ScreenState.Regions;
+            if (GUI.Button(new Rect(108f, 567f, 217f, 48f), $"{Regions[selectedRegion].Name} 입장"))
+                BeginCombat();
 
             GUI.matrix = previousMatrix;
         }
@@ -419,9 +546,9 @@ namespace DeadSignal
             float top = Screen.height * 0.5f - 95f;
             GUI.Box(new Rect(left, top, 420f, 190f), victory ? "지역 돌파 성공" : "군단 전멸");
             GUI.Label(new Rect(left + 26f, top + 48f, 370f, 54f), endMessage);
-            if (GUI.Button(new Rect(left + 120f, top + 118f, 180f, 42f), "다시 시작"))
+            if (GUI.Button(new Rect(left + 120f, top + 118f, 180f, 42f), "지역 선택으로"))
             {
-                Time.timeScale = 1f;
+                returnToRegions = true;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
         }

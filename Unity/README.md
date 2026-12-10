@@ -13,7 +13,8 @@ A cure brought the infected back to human life after the first outbreak. The reb
 4. Convert the checkpoint guard to open the regional defense and face the district boss.
 
 ## First playable target
-- One playable character, the mutated brawler, and one area, the closed checkpoint.
+- Title, story, and region selection screens precede the existing character selection.
+- One playable character and five prototype regions share the combat arena. The first region is open, and clearing each boss unlocks the next region. Progress is saved locally.
 - Horizontal movement, jumping, landing, and a camera that follows the player across the room.
 - Three-hit melee combo with a shoulder rush, arm sweep, and mutation slam. The slam launches the guard and briefly slows the action on impact.
 - Once the guard lands, a bite effect precedes conversion into a visible ally that follows the player.
@@ -28,8 +29,8 @@ The character select screen uses the new `MutatedBrawlerPortrait.png` over the e
 1. Open this folder in Unity Hub with Unity 6000.3.23f1. It is separate from the MonsterAuction project.
 2. Wait for the initial asset import and script compilation to finish.
 3. Open `Assets/Game/Scenes/TestArena.unity`, already included in Build Settings, and press Play.
-4. Select the brawler with **선택하고 폐쇄 검문소 입장**. Move with **A/D** or **Left/Right**, jump with **Space**, and attack in the direction you face with **J** or **left click**. Press the attack input in succession to reach the third hit.
-5. Convert the guard, then defeat the boss to clear the stage.
+4. Choose **게임 시작**, read the prologue, select an unlocked region, and enter with the brawler. Move with **A/D** or **Left/Right**, jump with **Space**, and attack in the direction you face with **J** or **left click**. Press the attack input in succession to reach the third hit.
+5. Convert the guards, then defeat the boss to clear the region. Select **지역 선택으로** to see the next unlocked region.
 6. For a standalone build, open **File > Build Profiles**, confirm `TestArena` is enabled, and build for the desired platform.
 
 The project uses Unity's legacy Input Manager for the horizontal axis and buttons.
