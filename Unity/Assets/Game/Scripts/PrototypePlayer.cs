@@ -137,7 +137,7 @@ namespace DeadSignal
                 }
                 else if (hit.TryGetComponent(out BossEnemy boss))
                 {
-                    boss.TakeDamage(damage, growth != null ? growth.BossSupportBonus : 0);
+                    boss.TakeDamage(damage, growth != null ? growth.BossDamageBonus : 0);
                     connected = true;
                 }
             }
@@ -148,7 +148,7 @@ namespace DeadSignal
             Vector2 effectCenter = center;
             if (finisher && floor != null && capsule.IsTouching(floor))
                 effectCenter.y = floor.bounds.max.y + 0.08f;
-            PrototypeCombatVfx.Attack(origin, effectCenter, direction, radius, comboStep);
+            StartCoroutine(PrototypeCombatVfx.Attack(origin, effectCenter, direction, radius, comboStep, connected));
             if (finisher && connected) bootstrap?.PlayHitStop();
         }
     }

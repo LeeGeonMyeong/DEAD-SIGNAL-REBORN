@@ -40,7 +40,7 @@ namespace DeadSignal
         public float MoveSpeedBonus => moveSpeedBonus;
         public int CommandLevel => commandLevel;
         public float ArmyInfluence => ArmyCount * (1f + commandLevel * 0.15f);
-        public int BossSupportBonus => commandLevel + Mathf.FloorToInt(ArmyCount / 5f);
+        public int BossDamageBonus => commandLevel;
         public int InfectionBonus => infectionBonus;
         public float AwarenessBonus => awarenessBonus;
 

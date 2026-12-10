@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -21,9 +20,6 @@ namespace DeadSignal
         private Sprite placeholderSprite;
         private Sprite playerSprite;
         private Sprite guardSprite;
-        private Sprite allySprite;
-        private readonly List<(SpriteRenderer Sprite, float NextAttack)> bossAllies =
-            new List<(SpriteRenderer Sprite, float NextAttack)>();
         private Coroutine hitStop;
         private Sprite arenaBackground;
         private Texture2D titleBackground;
@@ -88,7 +84,6 @@ namespace DeadSignal
             placeholderSprite = MakeCircleSprite(24);
             playerSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/Player", 64f);
             guardSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/HumanGuard", 64f);
-            allySprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/AllyZombie", 64f);
             arenaBackground = LoadSprite("DeadSignal/Prototype/ArenaBackground", 100f);
             if (arenaBackground != null) backdrop = CreateImageBackdrop(arenaBackground);
             else CreateBlock("Ground", Vector2.zero, new Vector2(20f, 12f), new Color(0.08f, 0.11f, 0.14f), -2);
@@ -204,19 +199,6 @@ namespace DeadSignal
             hurtbox.radius = 0.5f;
             boss = bossObject.AddComponent<BossEnemy>();
             boss.Initialize(playerHealth.transform, playerHealth, growth, this);
-            playerHealth.BindHordeCommands(hordeCommands);
-            DeployBossAllies();
-        }
-
-        private void DeployBossAllies()
-        {
-            for (int i = 0; i < growth.ArmyCount; i++)
-            {
-                float spawnX = PlayerStartX - i * 0.8f;
-                GameObject ally = CreateActor("Horde attacker", GroundPosition(spawnX),
-                    new Color(0.4f, 0.75f, 0.44f), 2, allySprite);
-                bossAllies.Add((ally.GetComponent<SpriteRenderer>(), Time.time + 0.3f * i));
-            }
         }
 
         private GameObject CreateActor(string actorName, Vector2 position, Color color, int sortingOrder, Sprite actorSprite = null)
@@ -318,35 +300,6 @@ namespace DeadSignal
             float cameraX = Mathf.Clamp(playerHealth.transform.position.x, -travel, travel);
             arenaCamera.transform.position = new Vector3(cameraX, FloorY + 1.8f, -10f);
 
-            if (boss != null && Time.timeScale > 0f && pendingMutations == 0)
-                UpdateBossAllies();
-        }
-
-        private void UpdateBossAllies()
-        {
-            const float strikeRange = 1.35f;
-            const float strikeInterval = 2.5f;
-            Vector2 target = boss.transform.position;
-            for (int i = 0; i < bossAllies.Count && !gameEnded; i++)
-            {
-                var ally = bossAllies[i];
-                float x = ally.Sprite.transform.position.x;
-                float side = i % 2 == 0 ? -1f : 1f;
-                float spacing = 0.7f + (i / 2) * 0.3f;
-                float destination = Mathf.Clamp(target.x + side * spacing, StageBounds.x, StageBounds.y);
-                float nextX = Mathf.MoveTowards(x, destination, 4.2f * Time.deltaTime);
-                Vector2 position = GroundPosition(nextX) + Vector2.up * (i % 2 == 0 ? 0f : 0.12f);
-                ally.Sprite.transform.position = position;
-                ally.Sprite.flipX = target.x < nextX;
-
-                if (Vector2.Distance(position, target) > strikeRange || Time.time < ally.NextAttack)
-                    continue;
-
-                Vector2 direction = ally.Sprite.flipX ? Vector2.left : Vector2.right;
-                PrototypeCombatVfx.Attack(position, Vector2.Lerp(position, target, 0.68f), direction, 0.58f, 1);
-                boss.TakeDamage(1, 0);
-                bossAllies[i] = (ally.Sprite, Time.time + strikeInterval + i * 0.14f);
-            }
         }
 
         public void OnRegionBreached()
@@ -437,7 +390,7 @@ namespace DeadSignal
             GUI.Label(new Rect(12f + columnWidth, rowTop, columnWidth, rowHeight),
                 $"돌파 {progress:0}% · 인간 {humansRemaining}");
             GUI.Label(new Rect(12f + columnWidth * 2f, rowTop, columnWidth, rowHeight),
-                bossStarted ? $"참전 좀비 {bossAllies.Count}" : $"대기 중인 좀비 {growth.ArmyCount}");
+                $"감염 {growth.ArmyCount}");
 
             float barTop = rowTop + rowHeight;
             Rect progressBar = new Rect(12f + columnWidth, barTop, columnWidth - 8f, 5f);
@@ -463,7 +416,7 @@ namespace DeadSignal
                 GUILayout.Label(LocationName);
                 GUILayout.Label("A/D 또는 ←/→ 이동 · Space 점프");
                 GUILayout.Label("J 또는 왼쪽 클릭 · 어깨 돌진 → 휘두르기 → 변이 강타");
-                GUILayout.Label($"영향력 {growth.ArmyInfluence:0} · 성장 {growth.Growth}/{growth.GrowthRequired} · 변이 {growth.MutationLevel}");
+                GUILayout.Label($"성장 {growth.Growth}/{growth.GrowthRequired} · 변이 {growth.MutationLevel}");
                 GUILayout.EndArea();
             }
 
@@ -602,7 +555,7 @@ namespace DeadSignal
             GUI.Box(new Rect(left, top, 430f, 380f), "감염 변이 선택");
             GUI.Label(new Rect(left + 22f, top + 36f, 390f, 24f), "인간을 감염시켜 얻은 변이를 선택하세요.");
             DrawMutationButton("육체 강화   공격 +1 · 최대 체력 +10 · 이동 속도 증가", MutationBranch.Physical, 0, left, top);
-            DrawMutationButton("지능 강화   군단 영향력과 보스전 지원 증가", MutationBranch.Intelligence, 1, left, top);
+            DrawMutationButton("지능 강화   보스에게 주는 피해 +1", MutationBranch.Intelligence, 1, left, top);
             DrawMutationButton("감염 강화   다음 인간 감염 시 성장량 증가", MutationBranch.Infection, 2, left, top);
             DrawMutationButton("감각 강화   공격 사거리와 보스 예고 시간 증가", MutationBranch.Senses, 3, left, top);
         }
@@ -621,7 +574,7 @@ namespace DeadSignal
             float left = Screen.width * 0.5f - 210f;
             float top = Screen.height * 0.5f - 95f;
             bool nextStage = victory && HasNextCheckpointStage;
-            string result = nextStage ? "스테이지 클리어" : victory ? "지역 돌파 성공" : "군단 전멸";
+            string result = nextStage ? "스테이지 클리어" : victory ? "지역 돌파 성공" : "작전 실패";
             GUI.Box(new Rect(left, top, 420f, 190f), result);
             GUI.Label(new Rect(left + 26f, top + 48f, 370f, 54f), endMessage);
             string action = nextStage ? "다음 스테이지" : "지역 선택으로";

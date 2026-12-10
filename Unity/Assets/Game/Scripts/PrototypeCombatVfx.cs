@@ -7,55 +7,103 @@ namespace DeadSignal
     {
         private static Material lineMaterial;
 
-        public static void Attack(Vector2 origin, Vector2 impact, Vector2 direction, float radius, int step)
+        public static IEnumerator Attack(Vector2 origin, Vector2 impact, Vector2 direction, float radius, int step,
+            bool connected)
         {
-            Vector2 side = Vector2.Perpendicular(direction);
             if (step != 3)
             {
-                Color color = new Color(1f, 0.94f, 0.85f);
-                Draw("Strike", color, 0.06f, 0.11f, impact + side * radius * 0.65f,
-                    impact + direction * 0.22f, impact - side * radius * 0.65f);
-                return;
+                float reach = step == 1 ? 0.36f : 0.63f;
+                Draw("Strike", new Color(1f, 0.94f, 0.85f), 0.065f, 0.10f,
+                    impact + Vector2.up * reach, impact + direction * (reach * 0.55f),
+                    impact - Vector2.up * reach * 0.65f);
+                yield break;
             }
 
-            Vector2 shoulder = origin + Vector2.up * 0.32f + side * 0.15f;
-            Vector2 elbow = shoulder + direction * 0.55f + Vector2.up * 0.38f;
-            Draw("Mutated arm", new Color(0.25f, 0.04f, 0.08f), 0.44f, 0.19f,
-                shoulder, elbow, impact);
-            Draw("Arm highlight", new Color(0.74f, 0.16f, 0.23f), 0.12f, 0.19f,
-                shoulder, elbow, impact);
-            Vector3[] wave = new Vector3[21];
-            for (int i = 0; i < wave.Length; i++)
+            Color red = new Color(1f, 0.14f, 0.20f);
+            Color hot = new Color(1f, 0.82f, 0.63f);
+            Vector2 shoulder = origin + Vector2.up * 0.27f;
+            Vector2 elbow = shoulder + direction * 0.52f + Vector2.up * 0.32f;
+            Vector2 fist = impact - direction * 0.16f + Vector2.up * 0.11f;
+            LineRenderer arm = MakeLine("Mutated arm", new Color(0.24f, 0.025f, 0.07f), 0.53f);
+            SetPoints(arm, shoulder, elbow, fist);
+            LineRenderer armVein = MakeLine("Mutation highlight", red, 0.10f);
+            SetPoints(armVein, shoulder + Vector2.up * 0.05f, elbow + Vector2.up * 0.08f, fist);
+            LineRenderer shockwave = MakeLine("Expanding shockwave", red, 0.13f);
+            shockwave.positionCount = 25;
+            LineRenderer[] sparks = new LineRenderer[connected ? 6 : 0];
+            for (int i = 0; i < sparks.Length; i++)
             {
-                float angle = i * 2f * Mathf.PI / (wave.Length - 1);
-                wave[i] = impact + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * 0.38f) * radius;
+                sparks[i] = MakeLine("Impact spark", i % 2 == 0 ? hot : red, 0.10f);
+                sparks[i].positionCount = 2;
             }
-            Draw("Ground shockwave", new Color(1f, 0.17f, 0.24f), 0.12f, 0.24f, wave);
+
+            const float duration = 0.32f;
+            float start = Time.unscaledTime;
+            while (Time.unscaledTime - start < duration)
+            {
+                float progress = Mathf.Clamp01((Time.unscaledTime - start) / duration);
+                float armFade = 1f - Mathf.InverseLerp(0.27f, 0.74f, progress);
+                Color armColor = new Color(0.24f, 0.025f, 0.07f, armFade);
+                arm.startColor = arm.endColor = armColor;
+                armVein.startColor = armVein.endColor = new Color(red.r, red.g, red.b, armFade);
+                arm.endWidth = Mathf.Lerp(0.72f, 0.15f, progress);
+                float waveRadius = radius * Mathf.Lerp(0.3f, connected ? 1.65f : 1.2f, Mathf.Sqrt(progress));
+                for (int i = 0; i < shockwave.positionCount; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / (shockwave.positionCount - 1);
+                    shockwave.SetPosition(i, impact + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * 0.28f) * waveRadius);
+                }
+                shockwave.startWidth = shockwave.endWidth = Mathf.Lerp(0.14f, 0.02f, progress);
+                shockwave.startColor = shockwave.endColor = new Color(red.r, red.g, red.b, 1f - progress);
+
+                for (int i = 0; i < sparks.Length; i++)
+                {
+                    float angle = Mathf.Lerp(0.26f, 2.88f, i / (float)(sparks.Length - 1));
+                    Vector2 ray = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    float distance = Mathf.Lerp(0.1f, 1.35f, progress);
+                    sparks[i].SetPosition(0, impact + ray * distance);
+                    sparks[i].SetPosition(1, impact + ray * (distance + Mathf.Lerp(0.47f, 0.08f, progress)));
+                    sparks[i].startWidth = sparks[i].endWidth = Mathf.Lerp(0.11f, 0.01f, progress);
+                }
+                yield return null;
+            }
+
+            Object.Destroy(arm.gameObject);
+            Object.Destroy(armVein.gameObject);
+            Object.Destroy(shockwave.gameObject);
+            foreach (LineRenderer spark in sparks)
+                Object.Destroy(spark.gameObject);
         }
 
         public static IEnumerator Bite(Vector2 position)
         {
-            Vector2 left = position + Vector2.left * 0.46f;
-            Vector2 right = position + Vector2.right * 0.46f;
-            LineRenderer top = MakeLine("Upper teeth", new Color(1f, 0.9f, 0.72f), 0.055f);
-            LineRenderer bottom = MakeLine("Lower teeth", new Color(1f, 0.9f, 0.72f), 0.055f);
+            Vector2 left = position + Vector2.left * 0.58f;
+            Vector2 right = position + Vector2.right * 0.58f;
+            LineRenderer top = MakeLine("Upper teeth", new Color(1f, 0.9f, 0.72f), 0.075f);
+            LineRenderer bottom = MakeLine("Lower teeth", new Color(1f, 0.9f, 0.72f), 0.075f);
             float start = Time.time;
-            const float snapDuration = 0.18f;
+            const float snapDuration = 0.21f;
             while (Time.time < start + snapDuration)
             {
-                float gap = Mathf.Lerp(0.35f, 0.06f,
+                float gap = Mathf.Lerp(0.45f, 0.065f,
                     Mathf.SmoothStep(0f, 1f, (Time.time - start) / snapDuration));
-                SetTeeth(top, left, right, gap, -0.13f);
-                SetTeeth(bottom, left, right, -gap, 0.13f);
+                SetTeeth(top, left, right, gap, -0.16f);
+                SetTeeth(bottom, left, right, -gap, 0.16f);
                 yield return null;
             }
 
             Object.Destroy(top.gameObject);
             Object.Destroy(bottom.gameObject);
-            Draw("Bite mark", new Color(1f, 0.2f, 0.28f), 0.065f, 0.24f,
-                left + Vector2.right * 0.12f, position + Vector2.down * 0.15f,
-                right + Vector2.left * 0.12f);
-            yield return new WaitForSeconds(0.24f);
+            const float markDuration = 0.26f;
+            Draw("Bite impact", new Color(1f, 0.83f, 0.69f), 0.10f, 0.095f,
+                position + Vector2.left * 0.62f, position, position + Vector2.right * 0.62f);
+            for (int i = -1; i <= 1; i++)
+            {
+                Vector2 toothMark = position + Vector2.right * i * 0.22f;
+                Draw("Bite puncture", new Color(1f, 0.18f, 0.28f), 0.085f, markDuration,
+                    toothMark + new Vector2(-0.09f, 0.15f), toothMark + new Vector2(0.09f, -0.15f));
+            }
+            yield return new WaitForSeconds(markDuration);
         }
 
         private static void SetTeeth(LineRenderer line, Vector2 left, Vector2 right, float height, float tooth)
@@ -85,9 +133,14 @@ namespace DeadSignal
         private static void Draw(string name, Color color, float width, float duration, params Vector3[] positions)
         {
             LineRenderer line = MakeLine(name, color, width);
+            SetPoints(line, positions);
+            Object.Destroy(line.gameObject, duration);
+        }
+
+        private static void SetPoints(LineRenderer line, params Vector3[] positions)
+        {
             line.positionCount = positions.Length;
             line.SetPositions(positions);
-            Object.Destroy(line.gameObject, duration);
         }
     }
 }
