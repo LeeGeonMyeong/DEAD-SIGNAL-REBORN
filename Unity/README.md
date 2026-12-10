@@ -1,33 +1,35 @@
 # DEAD SIGNAL: REBORN — 2D prototype
 
-Unity 6000.3.23f1 starter project for a compact 2D top-down action prototype.
+Unity 6000.3.23f1 starter project for a compact 2D side-scrolling action prototype.
+
+## Story
+
+A cure brought the infected back to human life after the first outbreak. The rebuilt cities fortified their walls, and survivors who had once been infected faced discrimination. The protagonist, once treated with the cure, becomes a zombie again and returns to the fortified city for revenge.
 
 ## Core loop
 1. Fight a small number of human enemies.
 2. Defeated humans are infected, increasing the horde counter and the protagonist's infection growth.
 3. Infection growth grants one of four kinds of mutation: Physical, Intelligence, Infection, or Senses.
-4. Command the abstract horde to break the regional defense, then duel the district boss one-on-one.
+4. Convert the checkpoint guard to open the regional defense and face the district boss.
 
 ## First playable target
-- WASD movement and mouse-directed melee attack.
-- Six human defenders pursue and attack; defeating each converts them into the abstract horde.
-- Player health, infection growth, and four mutation branches with distinct effects.
-- Q/E horde orders show regional breakthrough and defensive support without rendering a crowd.
-- After all six defenders are converted and the defense line is breached, a boss enters a one-on-one duel with a visible attack wind-up.
-- Victory and defeat states both offer a restart.
+- One playable character, the mutated brawler, and one area, the closed checkpoint.
+- Horizontal movement, jumping, landing, and a camera that follows the player across the room.
+- Three-hit melee combo with a shoulder rush, arm sweep, and mutation slam. The slam launches the guard and briefly slows the action on impact.
+- Once the guard lands, a bite effect precedes conversion into a visible ally that follows the player.
+- A boss follows the first conversion. Victory and defeat both offer a restart.
 
 ## Art assets
 
-The prototype uses artwork from [DEAD-SIGNAL-REBORN](https://github.com/LeeGeonMyeong/DEAD-SIGNAL-REBORN). The title screen uses `cover.png`, the arena uses `infection.png`, and the playable character sprites are cropped from the top-down section of `asset-sheet.png`. Original source images are kept in `Assets/Game/Resources/DeadSignal/Prototype/Art/`.
+The character select screen uses the new `MutatedBrawlerPortrait.png` over the existing cover. The checkpoint uses `ArenaBackground.png`, and the actors use the existing pixel sprites.
 
 ## Unity setup and first run
 
 1. Open this folder in Unity Hub with Unity 6000.3.23f1. It is separate from the MonsterAuction project.
 2. Wait for the initial asset import and script compilation to finish.
 3. Open `Assets/Game/Scenes/TestArena.unity`, already included in Build Settings, and press Play.
-4. On the title screen, click **작전 시작**. Move with **WASD** or arrow keys, aim with the mouse, and click the left button to attack. Defeated humans convert into the horde; every three conversions open mutation selection.
-5. After converting at least one human, press **Q** to order an assault and build regional breakthrough progress. Press **E** to order defense and reduce incoming damage.
-6. Convert all six defenders and reach 100% regional breakthrough to bring out the district boss. Defeat the boss to clear this representative stage.
-7. To make a standalone build, open **File > Build Profiles** (or Build Settings), confirm `TestArena` is enabled, and build for the desired platform.
+4. Select the brawler with **선택하고 폐쇄 검문소 입장**. Move with **A/D** or **Left/Right**, jump with **Space**, and attack in the direction you face with **J** or **left click**. Press the attack input in succession to reach the third hit.
+5. Convert the guard, then defeat the boss to clear the stage.
+6. For a standalone build, open **File > Build Profiles**, confirm `TestArena` is enabled, and build for the desired platform.
 
-The prototype uses Unity's legacy `Input` API (`Horizontal`, `Vertical`, and mouse button 0). If the project reports that legacy input is disabled, set **Edit > Project Settings > Player > Active Input Handling** to **Input Manager (Old)**, then restart the editor.
+The project uses Unity's legacy Input Manager for the horizontal axis and buttons.

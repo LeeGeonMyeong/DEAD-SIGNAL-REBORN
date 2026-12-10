@@ -35,7 +35,7 @@ namespace DeadSignal
 
         public void AdvanceOnInfection(bool allHumansConverted)
         {
-            if (RegionBreached || CurrentOrder != HordeOrder.Assault) return;
+            if (RegionBreached) return;
             AdvanceProgress(allHumansConverted ? 100f : 15f);
         }
 

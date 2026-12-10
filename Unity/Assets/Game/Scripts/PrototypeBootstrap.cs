@@ -1,9 +1,11 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace DeadSignal
 {
-    /// <summary>One-stage slice: hunt, infect, command the horde, breach a district, duel its boss.</summary>
+    /// <summary>One-stage slice: hunt, infect, breach a district, and duel its boss.</summary>
     public sealed class PrototypeBootstrap : MonoBehaviour
     {
         private PlayerGrowth growth;
@@ -19,10 +21,17 @@ namespace DeadSignal
         private Sprite placeholderSprite;
         private Sprite playerSprite;
         private Sprite guardSprite;
-        private Sprite civilianSprite;
+        private Sprite allySprite;
+        private readonly List<Transform> allies = new List<Transform>();
+        private Coroutine hitStop;
         private Sprite arenaBackground;
         private Texture2D titleBackground;
         private bool titleScreen = true;
+        private Texture2D characterPortrait;
+        private Collider2D stageFloor;
+        private static readonly Vector2 StageBounds = new Vector2(-8.6f, 8.6f);
+        private const float FloorY = -2.45f;
+        private const float ActorFeetOffset = 0.55f;
         private const float HudHeightFraction = 0.18f;
         private Camera arenaCamera;
 
@@ -32,15 +41,24 @@ namespace DeadSignal
             hordeCommands = gameObject.AddComponent<HordeCommandSystem>();
             SetupCamera();
             placeholderSprite = MakeCircleSprite(24);
-            playerSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/Player", 82f);
-            guardSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/HumanGuard", 82f);
-            civilianSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/Civilian", 82f);
+            playerSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/Player", 64f);
+            guardSprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/HumanGuard", 64f);
+            allySprite = LoadSprite("DeadSignal/Prototype/Art/Sprites/AllyZombie", 64f);
             arenaBackground = LoadSprite("DeadSignal/Prototype/ArenaBackground", 100f);
             titleBackground = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/cover");
+            characterPortrait = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/MutatedBrawlerPortrait");
+            if (characterPortrait == null)
+                characterPortrait = Resources.Load<Texture2D>("DeadSignal/Prototype/Art/character");
+
             if (arenaBackground != null) CreateImageBackdrop(arenaBackground);
             else CreateBlock("Ground", Vector2.zero, new Vector2(20f, 12f), new Color(0.08f, 0.11f, 0.14f), -2);
+            GameObject ground = new GameObject("Checkpoint floor");
+            ground.transform.position = new Vector2(0f, FloorY - 0.5f);
+            BoxCollider2D floorCollider = ground.AddComponent<BoxCollider2D>();
+            floorCollider.size = new Vector2(20f, 1f);
+            stageFloor = floorCollider;
             CreatePlayer();
-            CreateHumans();
+            CreateGuard();
         }
 
         private void OnDisable()
@@ -60,17 +78,17 @@ namespace DeadSignal
             arenaCamera = camera;
             camera.rect = new Rect(0f, 0f, 1f, 1f);
             camera.orthographic = true;
-            camera.orthographicSize = 6f;
+            camera.orthographicSize = 3.4f;
             camera.transform.position = new Vector3(0f, 0f, -10f);
             camera.backgroundColor = new Color(0.04f, 0.06f, 0.08f);
         }
 
         private void CreatePlayer()
         {
-            GameObject player = CreateActor("Protagonist", Vector2.zero, new Color(0.78f, 0.19f, 0.22f), 2, playerSprite);
-            Rigidbody2D body = player.AddComponent<Rigidbody2D>();
-            body.gravityScale = 0f;
-            body.freezeRotation = true;
+            GameObject player = CreateActor("Protagonist", GroundPosition(-5.8f),
+                new Color(0.78f, 0.19f, 0.22f), 2, playerSprite);
+            CapsuleCollider2D capsule = player.AddComponent<CapsuleCollider2D>();
+            capsule.size = new Vector2(0.62f, ActorFeetOffset * 2f / player.transform.localScale.y);
 
             growth = player.AddComponent<PlayerGrowth>();
             playerHealth = player.AddComponent<PlayerHealth>();
@@ -83,36 +101,33 @@ namespace DeadSignal
             controller.SetGrowth(growth);
             controller.SetHealth(playerHealth);
             controller.SetBootstrap(this);
+            controller.SetStage(stageFloor, StageBounds);
             growth.MutationReady += _ => pendingMutations++;
         }
 
-        private void CreateHumans()
+        private void CreateGuard()
         {
-            Vector2[] positions =
-            {
-                new Vector2(3f, 1.6f), new Vector2(4.8f, -1.2f),
-                new Vector2(-3.5f, 2f), new Vector2(-4.4f, -1.5f),
-                new Vector2(0f, 4f), new Vector2(0f, -4f)
-            };
-            humansRemaining = positions.Length;
-
-            for (int i = 0; i < positions.Length; i++)
-            {
-                Sprite humanSprite = (i % 3 == 0) ? civilianSprite : guardSprite;
-                GameObject human = CreateActor("Human Defender " + (i + 1), positions[i], new Color(0.55f, 0.62f, 0.68f), 1, humanSprite);
-                human.AddComponent<CircleCollider2D>().radius = 0.42f;
-                HumanEnemy enemy = human.AddComponent<HumanEnemy>();
-                enemy.Initialize(playerHealth.transform, playerHealth, growth, this);
-            }
+            humansRemaining = 1;
+            GameObject guard = CreateActor("Checkpoint Guard", GroundPosition(0.8f),
+                new Color(0.55f, 0.62f, 0.68f), 1, guardSprite);
+            CircleCollider2D hurtbox = guard.AddComponent<CircleCollider2D>();
+            hurtbox.isTrigger = true;
+            hurtbox.radius = 0.42f;
+            HumanEnemy enemy = guard.AddComponent<HumanEnemy>();
+            enemy.Initialize(playerHealth.transform, playerHealth, growth, this);
         }
+
+        private static Vector2 GroundPosition(float x) => new Vector2(x, FloorY + ActorFeetOffset);
 
         private void CreateBoss()
         {
             if (bossStarted) return;
             bossStarted = true;
-            GameObject bossObject = CreateActor("District Boss", new Vector2(0f, 4.1f), new Color(0.62f, 0.12f, 0.15f), 3, guardSprite);
+            GameObject bossObject = CreateActor("District Boss", GroundPosition(6.8f) + Vector2.up * 0.25f, new Color(0.62f, 0.12f, 0.15f), 3, guardSprite);
             bossObject.transform.localScale = Vector3.one * 1.25f;
-            bossObject.AddComponent<CircleCollider2D>().radius = 0.5f;
+            CircleCollider2D hurtbox = bossObject.AddComponent<CircleCollider2D>();
+            hurtbox.isTrigger = true;
+            hurtbox.radius = 0.5f;
             boss = bossObject.AddComponent<BossEnemy>();
             boss.Initialize(playerHealth.transform, playerHealth, growth, this);
         }
@@ -183,19 +198,54 @@ namespace DeadSignal
             return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 1f);
         }
 
-        public void IssueHordeOrder(HordeOrder order)
+        public Vector2 ClampToFloor(Vector2 position)
         {
-            if (gameEnded || hordeCommands == null) return;
-            hordeCommands.IssueOrder(order);
-            if (humansRemaining == 0) hordeCommands.AdvanceOnInfection(true);
+            return GroundPosition(Mathf.Clamp(position.x, StageBounds.x, StageBounds.y));
+        }
+
+        public void PlayHitStop()
+        {
+            if (hitStop == null && Time.timeScale == 1f)
+                hitStop = StartCoroutine(BriefHitStop());
+        }
+
+        private IEnumerator BriefHitStop()
+        {
+            const float slowedScale = 0.05f;
+            Time.timeScale = slowedScale;
+            yield return new WaitForSecondsRealtime(0.075f);
+            if (Time.timeScale == slowedScale) Time.timeScale = 1f;
+            hitStop = null;
         }
 
         public void OnHumanDefeated(HumanEnemy enemy)
         {
             if (gameEnded) return;
+            GameObject ally = CreateActor("Infected ally", GroundPosition(enemy.transform.position.x),
+                new Color(0.4f, 0.75f, 0.44f), 1, allySprite);
+            allies.Add(ally.transform);
             humansRemaining = Mathf.Max(0, humansRemaining - 1);
-            hordeCommands?.AdvanceOnInfection(humansRemaining == 0);
-            TryStartBoss();
+            hordeCommands.AdvanceOnInfection(humansRemaining == 0);
+        }
+
+        private void LateUpdate()
+        {
+            if (titleScreen || gameEnded || playerHealth == null) return;
+
+            float halfWidth = arenaCamera.orthographicSize * arenaCamera.aspect;
+            float travel = Mathf.Max(0f, 10f - halfWidth);
+            float cameraX = Mathf.Clamp(playerHealth.transform.position.x, -travel, travel);
+            arenaCamera.transform.position = new Vector3(cameraX, FloorY + 1.8f, -10f);
+
+            for (int i = 0; i < allies.Count; i++)
+            {
+                Transform ally = allies[i];
+                float targetX = i == 0 ? playerHealth.transform.position.x : allies[i - 1].position.x;
+                float offset = targetX - ally.position.x;
+                if (Mathf.Abs(offset) <= 0.85f) continue;
+                float destination = targetX - Mathf.Sign(offset) * 0.85f;
+                ally.position = GroundPosition(Mathf.MoveTowards(ally.position.x, destination, 3.7f * Time.deltaTime));
+            }
         }
 
         public void OnRegionBreached()
@@ -227,7 +277,7 @@ namespace DeadSignal
         {
             if (titleScreen)
             {
-                DrawTitleScreen();
+                DrawCharacterSelect();
                 return;
             }
 
@@ -261,7 +311,7 @@ namespace DeadSignal
             GUI.Label(new Rect(12f + columnWidth, rowTop, columnWidth, rowHeight),
                 $"돌파 {progress:0}% · 인간 {humansRemaining}");
             GUI.Label(new Rect(12f + columnWidth * 2f, rowTop, columnWidth, rowHeight),
-                $"군단 {growth.ArmyCount} · {(hordeCommands.CurrentOrder == HordeOrder.Assault ? "공세" : "방어")}");
+                $"감염 아군 {allies.Count}");
 
             float barTop = rowTop + rowHeight;
             Rect progressBar = new Rect(12f + columnWidth, barTop, columnWidth - 8f, 5f);
@@ -275,12 +325,8 @@ namespace DeadSignal
             string objective;
             if (boss != null)
                 objective = boss.IsTelegraphing ? "보스 공격 예고!" : $"보스 체력 {boss.CurrentHealth}/{boss.MaxHealth}";
-            else if (humansRemaining == 0)
-                objective = "Q로 방어선 돌파";
-            else if (hordeCommands.CurrentOrder == HordeOrder.Assault && !hordeCommands.RegionBreached)
-                objective = "인간 감염 시 돌파도 +15%p";
             else
-                objective = "인간 감염 · Q 공세 · E 방어";
+                objective = "경비병을 쓰러뜨려 감염시키세요";
             GUI.Label(new Rect(12f, barTop + 6f, Screen.width - 105f, rowHeight), objective);
             GUI.Label(new Rect(Screen.width - 83f, barTop + 6f, 80f, rowHeight), "Tab 상세");
 
@@ -288,9 +334,9 @@ namespace DeadSignal
             {
                 float width = Mathf.Min(365f, Screen.width - 24f);
                 GUILayout.BeginArea(new Rect(12f, 12f, width, 126f), GUI.skin.box);
-                GUILayout.Label("제1격리도시 외곽 · 1/10");
-                GUILayout.Label("WASD 이동 · 마우스 조준 · 왼쪽 클릭 공격");
-                GUILayout.Label("Q 공세 · E 방어");
+                GUILayout.Label("폐쇄 검문소");
+                GUILayout.Label("A/D 또는 ←/→ 이동 · Space 점프");
+                GUILayout.Label("J 또는 왼쪽 클릭 · 어깨 돌진 → 휘두르기 → 변이 강타");
                 GUILayout.Label($"영향력 {growth.ArmyInfluence:0} · 성장 {growth.Growth}/{growth.GrowthRequired} · 변이 {growth.MutationLevel}");
                 GUILayout.EndArea();
             }
@@ -298,23 +344,52 @@ namespace DeadSignal
             GUI.color = previousColor;
         }
 
-        private void DrawTitleScreen()
+        private void DrawCharacterSelect()
         {
             Rect screen = new Rect(0f, 0f, Screen.width, Screen.height);
             if (titleBackground != null) GUI.DrawTexture(screen, titleBackground, ScaleMode.ScaleAndCrop, true);
-            GUI.color = new Color(0f, 0f, 0f, 0.48f);
+            GUI.color = new Color(0.02f, 0.03f, 0.05f, 0.78f);
             GUI.DrawTexture(screen, Texture2D.whiteTexture);
-            GUI.color = Color.white;
 
-            float left = Screen.width * 0.5f - 190f;
-            float top = Screen.height * 0.72f;
-            GUI.Label(new Rect(left, top, 380f, 32f), "적의 끝, 군단의 시작.");
-            if (GUI.Button(new Rect(left + 65f, top + 44f, 250f, 56f), "작전 시작"))
+            float scale = Mathf.Min(Screen.height / 700f, Screen.width / 410f);
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 360f * scale) * 0.5f,
+                (Screen.height - 640f * scale) * 0.5f, 0f), Quaternion.identity, Vector3.one * scale);
+
+            GUI.color = Color.white;
+            GUIStyle heading = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 26,
+                fontStyle = FontStyle.Bold
+            };
+            GUI.Label(new Rect(0f, 0f, 360f, 40f), "DEAD SIGNAL: REBORN", heading);
+            heading.fontSize = 17;
+            GUI.Label(new Rect(0f, 42f, 360f, 38f), "캐릭터 선택", heading);
+
+            Rect card = new Rect(35f, 92f, 290f, 456f);
+            GUI.color = new Color(0.76f, 0.22f, 0.31f);
+            GUI.DrawTexture(card, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            if (characterPortrait != null)
+                GUI.DrawTexture(new Rect(37f, 94f, 286f, 452f), characterPortrait, ScaleMode.ScaleAndCrop);
+
+            GUI.color = new Color(0.04f, 0.04f, 0.07f, 0.92f);
+            GUI.DrawTexture(new Rect(37f, 464f, 286f, 82f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            heading.fontSize = 24;
+            GUI.Label(new Rect(37f, 471f, 286f, 37f), "변이 돌격수", heading);
+            heading.fontSize = 15;
+            GUI.Label(new Rect(37f, 508f, 286f, 30f), "맨손 콤보 · 한쪽 팔 변이", heading);
+
+            if (GUI.Button(new Rect(35f, 567f, 290f, 48f), "선택하고 폐쇄 검문소 입장"))
             {
                 titleScreen = false;
                 arenaCamera.rect = new Rect(0f, HudHeightFraction, 1f, 1f - HudHeightFraction);
                 Time.timeScale = 1f;
             }
+
+            GUI.matrix = previousMatrix;
         }
 
         private void DrawMutationMenu()

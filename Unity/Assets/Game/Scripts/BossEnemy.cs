@@ -51,7 +51,10 @@ namespace DeadSignal
             {
                 IsTelegraphing = false;
                 SetWarningColor(false);
-                transform.position = Vector2.MoveTowards(transform.position, player.position, moveSpeed * Time.deltaTime);
+                Vector3 position = transform.position;
+                if (Mathf.Abs(position.x - player.position.x) > attackRange * 0.75f)
+                    position.x = Mathf.MoveTowards(position.x, player.position.x, moveSpeed * Time.deltaTime);
+                transform.position = position;
                 return;
             }
 
