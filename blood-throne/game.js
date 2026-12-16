@@ -1,11 +1,11 @@
 'use strict';
 const $=id=>document.getElementById(id), W=1280,H=720, canvas=$('arena'), ctx=canvas.getContext('2d'), clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.5);
 const stages=[
- {name:'버려진 외곽',boss:'하급 변이체',tag:'FERAL',color:'#db7250',desc:'군단에 들어가기 위한 첫 번째 혈투. 빠른 돌진과 연속 할퀴기를 회피하라.',pattern:'돌진 · 할퀴기',hp:330,power:19,speed:120,art:1,pin:[50,77]},
- {name:'감염 연구시설',boss:'맹독 변이체',tag:'VENOM',color:'#54c7ac',desc:'독성 웅덩이를 피해 움직이며 공격 기회를 노려라.',pattern:'독성 장판 · 산성 투사체',hp:420,power:21,speed:100,art:2,pin:[23,34]},
- {name:'폐허의 작업장',boss:'강철 변이체',tag:'IRON',color:'#e19b55',desc:'두꺼운 장갑을 변이 강타(Q)로 깨뜨려라. 묵직한 지면 강타를 조심하라.',pattern:'장갑 · 충격파',hp:545,power:25,speed:85,art:3,pin:[24,55]},
- {name:'군단 집결지',boss:'광폭 군단장',tag:'BERSERKER',color:'#fc5144',desc:'증원군과 광폭화한 군단장을 동시에 상대하라.',pattern:'광폭 돌진 · 증원',hp:660,power:27,speed:145,art:4,pin:[78,46]},
- {name:'중앙 성채',boss:'최초의 감염왕',tag:'THE KING',color:'#ea4d62',desc:'모든 군단을 통합할 마지막 혈투. 연쇄 충격파와 감염 폭발을 피하라.',pattern:'연속 돌진 · 영역 폭발',hp:850,power:30,speed:125,art:5,pin:[55,18]}
+ {name:'버려진 외곽',boss:'기근의 라그너',faction:'굶주린 자들',tag:'THE HUNGER',color:'#df9665',desc:'굶주림에 지친 군단을 구하라. 외곽을 탐색해 잊힌 보급소로 이어지는 길을 찾아내야 한다.',pattern:'탐색 · 지도 복원 · 경로 찾기',hp:330,power:19,speed:120,art:1,pin:[50,77]},
+ {name:'감염 연구시설',boss:'망각의 엘리아',faction:'버려진 아이들',tag:'LOST MEMORIES',color:'#54c7ac',desc:'잃어버린 기억을 복원해 이들이 인간이었던 과거를 되찾아 주어라.',pattern:'단서 수집 · 기억 복원',hp:420,power:21,speed:100,art:2,pin:[23,34]},
+ {name:'폐허의 작업장',boss:'철혈의 바르크',faction:'의심하는 자들',tag:'THE DOUBT',color:'#e19b55',desc:'당신이 새로운 왕으로서 자격이 있음을 보여주고 신뢰를 얻어라.',pattern:'대화 · 신뢰 · 증명',hp:545,power:25,speed:85,art:3,pin:[24,55]},
+ {name:'군단 집결지',boss:'그림자의 카인',faction:'검은 송곳니',tag:'THE BETRAYAL',color:'#fc5144',desc:'모순되는 기록과 진술을 연결해 군단 내부의 배신자를 찾아라.',pattern:'증거 수집 · 추리',hp:660,power:27,speed:145,art:4,pin:[78,46]},
+ {name:'중앙 성채',boss:'현 감염왕 아르칸',faction:'왕의 친위대',tag:'THE KING',color:'#ea4d62',desc:'네 군단의 신뢰를 바탕으로 새로운 지도자로 인정받아라.',pattern:'군단 집결 · 왕위 계승',hp:850,power:30,speed:125,art:5,pin:[55,18]}
 ];
 const upgrades=[
  {id:'power',label:'육체 강화',icon:'✦',desc:'기본 공격 및 스킬 피해 +20%',apply:s=>s.power+=.2},
@@ -13,9 +13,9 @@ const upgrades=[
  {id:'speed',label:'신경 강화',icon:'◈',desc:'이동속도 +13%, 회피 재사용 시간 감소',apply:s=>s.speed+=.13},
  {id:'rage',label:'지배 강화',icon:'♜',desc:'폭주 에너지 획득과 군단 지원 피해 증가',apply:s=>s.rage+=.22}
 ];
-const fresh=()=>({cleared:0,army:[],power:1,health:150,speed:1,rage:1,upgrades:[],best:0,pendingReward:null});
-let save=fresh();try{const old=JSON.parse(localStorage.getItem('blood-throne-v1'));if(old&&Number.isInteger(old.cleared)&&old.cleared>=0&&old.cleared<=5)save={...save,...old};}catch{}
-function persist(){try{localStorage.setItem('blood-throne-v1',JSON.stringify(save))}catch{}}
+const fresh=()=>({cleared:0,army:[],power:1,health:150,speed:1,rage:1,upgrades:[],best:0,pendingReward:null,quest:null,supplySupport:false,leadership:null});
+let save=fresh();try{const old=JSON.parse(localStorage.getItem('blood-throne-alliance-v1'));if(old&&Number.isInteger(old.cleared)&&old.cleared>=0&&old.cleared<=5)save={...save,...old};}catch{}
+function persist(){try{localStorage.setItem('blood-throne-alliance-v1',JSON.stringify(save))}catch{}}
 let screen='title',selected=Math.min(save.cleared,4),mode='idle',stage=0,p=null,enemies=[],hazards=[],projectiles=[],particles=[],texts=[],effects=[],allies=[],wave=0,spawnAt=0,elapsed=0,sim=0,shake=0,hitstop=0,noticeUntil=0,combo=0,comboUntil=0,keys=new Set(),mouseAttack=false,attackQueue=false,mute=true,audio=null,last=0,frame=0,tries=0,stats={hits:0,kills:0,dodges:0},stageTimer=0;
 const sprites=Array.from({length:6},(_,i)=>{let im=new Image();im.src='fighter-'+i+'.png';return im;});
 const backgrounds=Array.from({length:5},(_,i)=>{let im=new Image();im.src='arena-'+i+'.webp';return im;});
@@ -29,7 +29,7 @@ function sound(kind){if(mute||!audio)return;try{const t=audio.currentTime,o=audi
 $('soundTitle').onclick=soundOn;
 function enterInterior(){selected=Math.min(save.cleared,4);show('map');if(save.pendingReward!==null&&save.pendingReward!==undefined){const i=save.pendingReward;openModal('<p class="eyebrow">변이 보상</p><h2>미수령 변이 선택</h2><div class="rewardgrid">'+upgrades.filter((_,j)=>j!==((i+2)%4)).map(u=>'<button class="reward" data-resume-up="'+u.id+'"><strong>'+u.label+'</strong><small>'+u.desc+'</small></button>').join('')+'</div>');document.querySelectorAll('[data-resume-up]').forEach(b=>b.onclick=()=>{const u=upgrades.find(v=>v.id===b.dataset.resumeUp);u.apply(save);save.upgrades.push(u.id);save.pendingReward=null;persist();closeModal();renderMap()})}};
 let entering=false, zoom=1, tiltX=0, tiltY=0, drag=null;
-function updateChapterProgress(){ $('chapterProgress').textContent=save.cleared+' / 5 정복'; }
+function updateChapterProgress(){ $('chapterProgress').textContent=save.cleared+' / 5 합류'; }
 function updateChapterView(){ $('chapterDiorama').style.transform='rotateX('+tiltX+'deg) rotateY('+tiltY+'deg) scale('+zoom+')'; }
 function resetChapterView(){zoom=1;tiltX=0;tiltY=0;updateChapterView()}
 function changeZoom(amount){zoom=clamp(zoom+amount,.78,1.55);updateChapterView()}
@@ -47,16 +47,18 @@ function stopDrag(){drag=null;model.classList.remove('dragging')}
 model.addEventListener('pointerup',stopDrag);model.addEventListener('pointercancel',stopDrag);
 updateChapterProgress();
 $('home').onclick=()=>show('title');
-$('guideBtn').onclick=()=>openModal('<p class="eyebrow">COMBAT GUIDE</p><h2>결투 조작 방법</h2><div class="guidegrid"><div><b>W A S D</b> 전후좌우 이동</div><div><b>J / 클릭</b> 기본 3타 콤보</div><div><b>SPACE</b> 방향 입력 회피 (짧은 무적)</div><div><b>Q</b> 변이 강타 · 장갑 파괴</div><div><b>E</b> 감염 폭발 · 광역 피해</div><div><b>R</b> 폭주 · 에너지 100 필요</div><div><b>F</b> 복종 군단 지원 · 1단계 이후</div><div><b>ESC</b> 일시정지</div></div><p>붉은 공격 범위를 보고 타이밍을 맞춰 회피하세요. 승리하면 강화 능력과 복종한 군단을 얻습니다.</p><button class="primary" id="close">확인</button>')||($('close').onclick=closeModal);
-$('resetRun').onclick=()=>{openModal('<h2>새로운 도전</h2><p>해금된 스테이지, 복종 군단 및 강화 능력이 모두 초기화됩니다.</p><button class="plain" id="cancel">취소</button><button class="primary" id="confirm">초기화</button>');$('cancel').onclick=closeModal;$('confirm').onclick=()=>{save=fresh();persist();selected=0;closeModal();renderMap()}};
+$('guideBtn').onclick=()=>{openModal('<p class="eyebrow">GAME GUIDE</p><h2>군단의 신뢰를 얻는 법</h2><div class="guidegrid"><div><b>탐색</b> 디오라마의 조사 지점 클릭</div><div><b>수집</b> 물건을 조사하여 단서 확보</div><div><b>복원</b> 지도 조각 연결 기호 맞추기</div><div><b>판단</b> 단서를 활용해 안전한 경로 선택</div></div><p>전투 대신 각 군단의 부탁을 해결하세요. 현재 STAGE 01을 체험할 수 있습니다.</p><button class="primary" id="close">확인</button>');$('close').onclick=closeModal};
+$('resetRun').onclick=()=>{openModal('<h2>새로운 여정</h2><p>군단 합류와 탐색 진행 기록이 초기화됩니다.</p><button class="plain" id="cancel">취소</button><button class="primary" id="confirm">초기화</button>');$('cancel').onclick=closeModal;$('confirm').onclick=()=>{save=fresh();persist();selected=0;closeModal();renderMap()}};
 function renderMap(){
- $('progressLabel').textContent=save.cleared===5?'군단 지배 완료':'복종 군단 '+save.cleared+' / 5';
- $('stageList').innerHTML=stages.map((s,i)=>`<button class="stagebtn ${i===selected?'current':''} ${i>save.cleared?'locked':''}" data-stage="${i}"><span class="num">${String(i+1).padStart(2,'0')}</span><span><strong>${s.name}</strong><small>${s.boss}</small></span><span class="lock">${i<save.cleared?'복종':i>save.cleared?'잠김':'도전'}</span></button>`).join('');
- $('pins').innerHTML=stages.map((s,i)=>`<button class="pin ${i===selected?'active':''} ${i>save.cleared?'locked':''}" style="left:${s.pin[0]}%;top:${s.pin[1]}%" data-stage="${i}" aria-label="스테이지 ${i+1} ${s.name}${i>save.cleared?' (잠김)':''}"><span class="pin-num">${i+1}</span><span class="pin-name">${s.name}</span></button>`).join('');
+ $('progressLabel').textContent='합류 군단 '+save.cleared+' / 5';
+ const status=i=>i<save.cleared?'합류':i===0?'탐색':'준비 중';
+ $('stageList').innerHTML=stages.map((s,i)=>`<button class="stagebtn ${i===selected?'current':''} ${i>0?'locked':''} ${i<save.cleared?'joined':''}" data-stage="${i}"><span class="num">${String(i+1).padStart(2,'0')}</span><span><strong>${s.name}</strong><small>${s.faction}</small></span><span class="lock">${status(i)}</span></button>`).join('');
+ $('pins').innerHTML=stages.map((s,i)=>`<button class="pin ${i===selected?'active':''} ${i>0?'locked':''} ${i<save.cleared?'joined':''}" style="left:${s.pin[0]}%;top:${s.pin[1]}%" data-stage="${i}" aria-label="스테이지 ${i+1} ${s.name}"><span class="pin-num">${i<save.cleared?'✓':i+1}</span><span class="pin-name">${s.name}</span></button>`).join('');
  document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{selected=+b.dataset.stage;renderMap()});
- const s=stages[selected];$('stageDetail').innerHTML=`<p class="eyebrow">STAGE ${String(selected+1).padStart(2,'0')} / 05</p><div class="bossart"><img src="fighter-${s.art}.png" alt="${s.boss}" onerror="this.style.display='none'"></div><div class="bossName">${s.tag}</div><h3>${s.boss}</h3><p>${s.desc}</p><p style="color:${s.color};font-size:12px">${s.pattern}</p><button class="primary" id="fight" ${selected>save.cleared?'disabled':''}>${selected>save.cleared?'이전 스테이지 정복 필요':selected<save.cleared?'다시 결투하기':'혈투 시작'}</button>`;
- $('fight').onclick=()=>startStage(selected);
- $('army').innerHTML='<span class="armylabel">복종 군단</span>'+stages.map((s,i)=>save.army.includes(i)?`<span class="armyunit" title="${s.boss}"><img src="fighter-${s.art}.png" alt="${s.boss}"></span>`:'<span class="armyunit empty">—</span>').join('')+`<span style="margin-left:8px">공격력 ${Math.round(save.power*100)}% · HP ${save.health}</span>`;
+ const s=stages[selected],label=selected===0?(save.cleared?'임무 다시 보기':save.quest?.introduced?'탐색 계속하기':'탐색 시작'):'개발 예정';
+ $('stageDetail').innerHTML=`<p class="eyebrow">STAGE ${String(selected+1).padStart(2,'0')} / 05</p><div class="bossart"><img src="fighter-${s.art}.png" alt="${s.boss}"></div><div class="bossName">${s.tag}</div><h3>${s.faction}</h3><p class="faction-leader">${s.boss}</p><p>${s.desc}</p><p style="color:${s.color};font-size:12px">${s.pattern}</p><button class="primary" id="fight" ${selected!==0?'disabled':''}>${label}</button>`;
+ $('fight').onclick=()=>{if(selected===0)startQuest()};
+ $('army').innerHTML='<span class="armylabel">합류 군단</span>'+stages.map((s,i)=>save.army.includes(i)?`<span class="armyunit" title="${s.faction}"><img src="fighter-${s.art}.png" alt="${s.faction}"></span>`:'<span class="armyunit empty">—</span>').join('')+`<span style="margin-left:8px">${save.supplySupport?'보급 지원 확보':'보급 지원 미확보'}</span>`;
 }
 const skillDefs=[['J','연속 공격','╱','attack'],['SPACE','회피','»','dash'],['Q','변이 강타','✦','q'],['E','감염 폭발','✺','e'],['R','폭주','◆','r'],['F','군단 지원','♜','f']];
 $('skills').innerHTML=skillDefs.map(([k,n,i,a])=>`<button class="skill" data-action="${a}" id="skill-${a}"><i>${i}</i><b>${k}</b><span>${n}</span><div class="cd" hidden></div></button>`).join('');
@@ -172,3 +174,4 @@ function draw(){if(screen!=='battle'||!p)return;ctx.save();if(shake>0)ctx.transl
 }
 function loop(t){let dt=Math.min(.12,(t-last)/1000||.016);last=t;frame++;if(screen==='battle'&&p){if(mode==='playing'){let remaining=dt;while(remaining>0&&mode==='playing'){let step=Math.min(.025,remaining);remaining-=step;if(hitstop>0){hitstop-=step;updateEffects(step*.3)}else update(step)}}else if(mode==='win'||mode==='defeat')updateEffects(dt);if(frame%2===0)updateHUD();draw()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+
