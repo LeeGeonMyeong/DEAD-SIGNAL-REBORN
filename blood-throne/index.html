@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#141719"><title>DEAD SIGNAL: REBORN — BLOOD THRONE</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+<section id="title" class="screen title chapter-screen active">
+<header class="chapter-header"><div class="chapter-brand">DEAD SIGNAL <b>· REBORN</b></div><div class="header-actions"><button id="guideBtn" class="plain">조작 방법</button><button id="soundTitle" class="plain">소리 켜기</button></div></header>
+<div class="chapter-layout">
+<div class="chapter-info">
+<p class="eyebrow">CHAPTER 01</p>
+<h1>피의 왕좌</h1>
+<div class="english-title">BLOOD THRONE</div>
+<p class="intro">인간에게 버림받은 감염자들의 성채.<br>다섯 군단을 제압하고 지배권을 쟁취하라.</p>
+<div class="chapter-metadata"><div><span>지역</span><strong>버림받은 자들의 성채</strong></div><div><span>결투장</span><strong>5개 스테이지</strong></div><div><span>진행도</span><strong id="chapterProgress">0 / 5 정복</strong></div></div>
+<button class="primary chapter-enter" id="enter">성채 입장</button>
+</div>
+<div class="chapter-viewport" id="chapterViewport">
+<div class="chapter-mist"></div>
+<div class="chapter-diorama" id="chapterDiorama"><img id="chapterArt" src="citadel.webp" draggable="false" alt="좀비 군단의 요새인 버림받은 자들의 성채 디오라마"><div class="beacon"></div><button class="gate-marker" id="gateEnter" aria-label="성채 정문으로 입장"><span class="gate-dot"></span>정문 입장</button></div>
+<div class="inspect-tools"><button id="zoomOut" title="축소" aria-label="축소">−</button><button id="zoomIn" title="확대" aria-label="확대">+</button><button id="resetView">시점 초기화</button></div>
+</div>
+</div>
+<footer class="chapter-footer"><div>THE FORSAKEN <span>버림받은 자들의 성채</span></div><span>드래그하여 시점 조절 · 휠로 확대/축소</span></footer>
+</section>
+<section id="map" class="screen map interior-screen">
+<div class="mapimage"></div><div class="mapshade"></div>
+<header class="bar"><button class="plain" id="home">챕터로 돌아가기</button><div class="brand">CHAPTER 01 <b>· 피의 왕좌</b></div><div id="progressLabel" class="status"></div></header>
+<div class="maplayout">
+<div class="leftpanel"><p class="eyebrow">THE FORSAKEN</p><h2>성채 내부</h2><p class="hint">다섯 결투장 중 도전할 지역을 선택하세요.</p><div id="stageList"></div></div>
+<div class="mapcenter"><div class="fortress-map"><img id="insideArt" src="inside.webp" alt="성채 내부의 다섯 스테이지 배치도"><div id="pins"></div></div><div class="mapcaption">성채 내부 결투장 <small>스테이지 선택</small></div></div>
+<aside class="sidepanel" id="stageDetail"></aside></div>
+<footer class="mapfoot"><div id="army"></div><button class="plain" id="resetRun">새로운 도전 · 기록 초기화</button></footer>
+</section>
+<section id="battle" class="screen battle">
+<canvas id="arena" width="1280" height="720"></canvas>
+<div class="hudtop"><div class="playerhud"><div class="rank">REBORN</div><div class="hudlabel"><strong>추방자</strong><span id="hptext"></span></div><div class="gauge hp"><i id="hpbar"></i></div><div class="hudlabel small"><span>폭주 에너지</span><span id="rageText"></span></div><div class="gauge rage"><i id="ragebar"></i></div></div>
+<div class="stagehud"><p id="stageTag"></p><h2 id="stageName"></h2><div id="waveText"></div></div>
+<div class="bosshud"><div class="hudlabel"><strong id="enemyName">적</strong><span id="enemyHP"></span></div><div class="gauge enemy"><i id="enemyBar"></i></div><div id="enemyState"></div></div>
+<button id="pause" class="hudbutton" title="일시정지">Ⅱ</button></div>
+<div id="notice" class="notice"></div><div id="combo" class="combo"></div>
+<div class="battlefoot"><div class="controls">WASD 이동 · J / 클릭 공격 · SPACE 회피<br><b>적 공격 예고가 보이면 회피!</b></div><div id="skills"></div><div class="stats" id="battleStats"></div></div>
+<div id="touch" class="touch"><div class="dpad"><button data-hold="w">▲</button><button data-hold="a">◀</button><button data-hold="s">▼</button><button data-hold="d">▶</button></div><button data-action="attack">공격</button><button data-action="dash">회피</button></div>
+</section>
+<div id="modal" class="modal hidden"><div class="modalpanel" id="modalBody"></div></div>
+</main>
+<script src="game.js"></script>
+</body></html>
