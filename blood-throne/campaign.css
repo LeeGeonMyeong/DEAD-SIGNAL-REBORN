@@ -150,3 +150,18 @@
 @media(prefers-reduced-motion:reduce){.ending-city,.ending-reborn{animation:none}}
 .council-record{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 0;color:#e9d6bc;font-size:11px}
 .council-record span{background:#211b18e8;border:1px solid #a5754666;padding:6px 9px}
+/* Keep the throne, testimony and commander choices visible together. */
+@media(min-width:721px){
+ .mission-content:has(.council-scene){display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr);grid-template-rows:auto minmax(140px,1fr) auto auto;grid-template-areas:"title title" "scene king" "scene record" "choices choices";gap:10px;overflow:auto}
+ .mission-content:has(.council-scene) .mission-title{grid-area:title}
+ .mission-content:has(.council-scene) .mission-title p{margin-bottom:0}
+ .council-scene{grid-area:scene;min-height:0;height:100%;background:#121417}
+ .council-scene img{object-fit:contain;object-position:center}
+ .council-top{grid-area:king;align-self:center;align-items:flex-start;margin:0;padding:16px 9px}
+ .council-top h3{font-size:clamp(17px,1.65vw,24px);line-height:1.4}
+ .council-record{grid-area:record;margin:0 0 2px;padding:6px 0}
+ .council-grid{grid-area:choices;gap:8px}
+ .council-person{min-height:100px;gap:4px;padding:7px}
+ .council-person img{height:clamp(55px,12vh,110px)}
+}
+@media(max-width:720px){.council-scene{height:auto;aspect-ratio:16/9}.council-scene img{object-fit:contain}}
