@@ -5,6 +5,7 @@ const DEPOT_POINTS=[
   {id:'map2',label:'배급 공고 게시판',overview:[.846,.451],detail:[.883,.401]},
   {id:'food',label:'식량 더미',overview:[.188,.744],detail:[.132,.815]},
   {id:'child',label:'굶주린 아이',overview:[.650,.560],detail:[.687,.534]},
+  {id:'journal',label:'배급소 사무실',overview:[.626,.259],detail:[.614,.274]},
   {id:'crate',label:'보급 상자',overview:[.807,.730],detail:[.894,.768]}
 ];
 class DepotDiorama{
@@ -12,7 +13,7 @@ class DepotDiorama{
   this.root=root;this.inspect=inspect;this.found=found;this.options=options;this.view='overview';this.zoom=1;this.cx=.5;this.cy=.5;this.dead=false;this.down=null;this.points=new Map();this.lastMoved=0;
   root.innerHTML='<div class="depot-picture"><img class="depot-bg" alt="공들여 제작한 폐허 배급소 미니어처" src="depot-overview.webp" draggable="false"><img class="depot-bg depot-close" alt="배급소 근접 시점" src="depot-detail.webp" draggable="false"></div><div class="depot-shading"></div><div class="depot-points"></div>';
   this.img=root.querySelector('.depot-picture');this.layer=root.querySelector('.depot-points');
-  for(const p of DEPOT_POINTS){const b=document.createElement('button');b.className='depot-point';b.dataset.target=p.id;b.setAttribute('aria-label',p.label+' 조사');b.innerHTML='<span class="point-ring"><i></i></span><span class="point-label">'+p.label+'</span>';b.addEventListener('click',e=>{e.stopPropagation();if(Date.now()-this.lastMoved<180)return;if(this.view==='overview'){this.focus(p.id);return}this.inspect(p.id)});this.layer.append(b);this.points.set(p.id,b)}
+  for(const p of DEPOT_POINTS){const b=document.createElement('button');b.className='depot-point'+(p.id==='journal'?' optional-point':'');b.dataset.target=p.id;b.setAttribute('aria-label',p.label+' 조사');b.innerHTML='<span class="point-ring"><i></i></span><span class="point-label">'+p.label+'</span>';b.addEventListener('click',e=>{e.stopPropagation();if(Date.now()-this.lastMoved<180)return;if(this.view==='overview'){this.focus(p.id);return}this.inspect(p.id)});this.layer.append(b);this.points.set(p.id,b)}
   this.ro=new ResizeObserver(()=>this.draw());this.ro.observe(root);
   this.listeners=[];
   const on=(name,fn,opts)=>{root.addEventListener(name,fn,opts);this.listeners.push([name,fn,opts])};
