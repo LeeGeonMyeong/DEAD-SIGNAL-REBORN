@@ -116,3 +116,37 @@
 .depot-layout .case-buttons{padding-top:5px;background:transparent;position:static;gap:5px}
 .depot-layout .case-buttons button{padding:10px 9px;font-size:13px}
 @media(max-height:760px) and (min-width:721px){.depot-layout .case-panel{padding:8px;gap:5px}.depot-layout .case-leader img{height:43px;width:42px}.depot-layout .case-leader h2{font-size:18px}.depot-layout .clue-entry{min-height:30px;padding:3px 5px}.depot-layout .clue-entry>span{width:19px;height:19px}.depot-layout .case-buttons button{padding:7px}}
+/* Chapter I art pass: location photography and evidence-driven puzzles. */
+.scene-artifact{width:100%;min-height:130px;aspect-ratio:2.6;background-image:var(--artifact-image);background-position:var(--artifact-position);background-size:340% auto;background-repeat:no-repeat;border:1px solid #b79a6e60;border-radius:3px;box-shadow:inset 0 0 24px #0006;margin:8px 0}
+.scene-artifact.mini-artifact{aspect-ratio:1.7;min-height:0;margin:0 0 7px;background-size:410% auto}
+.memory-card .mini-artifact{flex:none;width:100%;aspect-ratio:1.45}
+.memory-card{overflow:hidden;justify-content:flex-start}
+.memory-index{z-index:1;box-shadow:0 2px 8px #000b}
+.memory-finale{background:linear-gradient(0deg,#10191de6,transparent 95%),url('school-diorama.webp') 80% 74%/250% auto!important}
+.enhanced-question{grid-template-columns:minmax(105px,170px) minmax(0,1fr);align-items:start;gap:18px}
+.enhanced-question .speaker-card{height:auto;max-height:300px;align-self:center}
+.enhanced-question .speaker-card img{max-height:245px;object-fit:contain}
+.evidence-heading{margin:12px 0 7px;font-size:13px;color:#c0d2de;font-weight:600}
+.proof-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.proof-grid .evidence-card{padding:6px;min-width:0}
+.proof-grid small{line-height:1.4}
+.investigation-progress{padding:8px 12px;margin-bottom:8px;border:1px solid #9a84b75c;background:#34273c88;color:#d8cbe5;font-size:12px}
+.confront-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.confront-grid .evidence-card{padding:7px 9px}
+.council-scene{width:100%;min-height:140px;height:clamp(140px,30vh,280px);flex-shrink:0;overflow:hidden;border:1px solid #b584626b;background:#171313}
+.council-scene img{width:100%;height:100%;object-fit:cover;object-position:center 45%;display:block}
+.council-top{margin-top:9px}
+.council-top .king-portrait{max-height:96px;flex-shrink:0}
+.council-top .king-portrait img{max-height:96px;object-fit:contain}
+.council-person{min-height:115px}
+.council-person img{max-height:115px}
+.cinematic-ending{background:#11171d}
+.ending-city{position:absolute;inset:0;background:linear-gradient(90deg,#0c1218d9 0%,#0c121839 52%,#17151923),url('citadel.webp') center/cover;animation:endingPan 16s ease-out both}
+.ending-reborn{position:absolute;bottom:-3%;right:8%;height:95%;max-width:56%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 13px 20px #080604d9);animation:endingReveal 1.8s ease-out both}
+.cinematic-ending .ending-copy{min-width:min(390px,52%);width:42%;padding:30px;z-index:2}
+@keyframes endingPan{from{transform:scale(1.08)}to{transform:scale(1)}}
+@keyframes endingReveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:720px){.proof-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.enhanced-question{grid-template-columns:1fr}.enhanced-question .speaker-card{display:none}.confront-grid{grid-template-columns:1fr 1fr}.memory-card .mini-artifact{aspect-ratio:1.6}.council-scene{height:180px}.cinematic-ending .ending-copy{width:65%;min-width:0;padding:16px}.ending-reborn{right:0;max-width:55%}}
+@media(prefers-reduced-motion:reduce){.ending-city,.ending-reborn{animation:none}}
+.council-record{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 0;color:#e9d6bc;font-size:11px}
+.council-record span{background:#211b18e8;border:1px solid #a5754666;padding:6px 9px}
