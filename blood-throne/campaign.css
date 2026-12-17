@@ -100,3 +100,19 @@
 .depot-recovery h3{font-size:22px;margin:10px 0}
 @media(max-height:760px) and (min-width:721px){.depot-route-workspace .route-map{max-width:430px}.depot-route-aside{padding:9px}.route-plan{padding:7px 9px}.depot-result .story-art{max-height:250px}.depot-tracker{padding:5px 8px}.depot-choice{padding:9px 12px}.depot-layout .case-panel{gap:6px}.depot-layout .case-leader img{height:54px}}
 @media(max-width:720px){.depot-route-workspace,.depot-result{grid-template-columns:1fr;gap:12px}.depot-route-aside{max-width:none}.depot-route-workspace .route-map{max-width:450px;padding:8px}.depot-map-grid{aspect-ratio:1.19;gap:3px}.depot-map-grid .route-tile small{font-size:9px}.depot-map-grid .route-tile span{font-size:17px}.depot-result .story-art{max-height:210px}.depot-result-copy{overflow:visible}.depot-choice{padding:9px 11px}.depot-choice strong{font-size:14px}.depot-choice span{font-size:11px}.memo-area{padding:10px 13px}.memo-area blockquote{font-size:14px}}
+/* Keep the expanded notebook in normal flow; short screens can scroll the panel. */
+.depot-layout .case-panel{gap:7px;padding:12px}
+.depot-layout .case-panel>*{flex-shrink:0}
+.depot-layout .case-panel .notebook{flex:0 0 auto;min-height:auto}
+.depot-layout .case-leader{padding-bottom:7px}
+.depot-layout .case-leader img{height:58px;width:55px}
+.depot-layout .case-leader h2{font-size:21px}
+.depot-layout .objective{font-size:12px;line-height:1.5}
+.depot-layout .depot-mission-progress{padding:8px 0;gap:6px}
+.depot-layout .depot-tracker{padding:6px 8px;gap:4px}
+.depot-layout .notebook-head{padding:6px 0}
+.depot-layout .clue-entry{min-height:38px;padding:4px 7px}
+.depot-layout .clue-entry>span{width:23px;height:23px}
+.depot-layout .case-buttons{padding-top:5px;background:transparent;position:static;gap:5px}
+.depot-layout .case-buttons button{padding:10px 9px;font-size:13px}
+@media(max-height:760px) and (min-width:721px){.depot-layout .case-panel{padding:8px;gap:5px}.depot-layout .case-leader img{height:43px;width:42px}.depot-layout .case-leader h2{font-size:18px}.depot-layout .clue-entry{min-height:30px;padding:3px 5px}.depot-layout .clue-entry>span{width:19px;height:19px}.depot-layout .case-buttons button{padding:7px}}
